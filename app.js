@@ -1,11 +1,24 @@
 /* ==========================================================
    ระบบ POS คาเฟ่ & สะสมแต้มสมาชิกดิจิทัล ร้านมักอาชีวะ
-   app.js - Complete Frontend Logic with LocalStorage Persistence
+   app.js - Realtime Sync (Supabase Realtime + Cross-Tab Sync)
    ========================================================== */
 
-const DB_KEY = 'MUG_RCHEWA_POS_DB_V1';
+// ใส่ค่า Supabase Project ของคุณตรงนี้ (หากเว้นว่าง ระบบจะทำงานแบบ Local + Cross-Tab Realtime ให้อัตโนมัติ)
+const SUPABASE_URL = 'https://ziaekbkkadjpmgmhqlyk.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_IHgy0lAvGbgnWJLaAQN6fg_Fhi-Cg_K';
 
-// ข้อมูลตั้งต้น (Initial Seed Data)
+const isSupabaseConfigured =
+    SUPABASE_URL.startsWith('http') &&
+    SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY' &&
+    window.supabase;
+
+const supabaseClient = isSupabaseConfigured
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
+
+const DB_KEY = 'MUG_RCHEWA_POS_DB_V1';
+const syncChannel = 'BroadcastChannel' in window ? new BroadcastChannel('mug_rchewa_realtime') : null;
+
 const DEFAULT_DB = {
     settings: {
         bahtPerPoint: 20,
@@ -13,31 +26,15 @@ const DEFAULT_DB = {
             logo: '',
             shopName: 'ร้านมักอาชีวะ (MUG R-CHEWA)',
             subtitle: 'ใบเสร็จรับเงินอิเล็กทรอนิกส์ / ใบสรุปรายการ',
-            address: 'วิทยาลัยอาชีวศึกษา | เปิดบริการ 07:30 - 17:00 น.',
+            address: 'วิทยาลัยอาชีวศึกษามหาสารคาม | เปิดบริการ 07:30 - 17:00 น.',
             footer1: 'ขอบคุณที่ใช้บริการครับ',
             footer2: 'ใบเสร็จอิเล็กทรอนิกส์จากระบบ POS ร้านมักอาชีวะ',
             showPoints: true
         }
     },
     users: [
-        {
-            id: 'admin-1',
-            phone: 'admin',
-            fullname: 'ผู้ดูแลร้านมักอาชีวะ',
-            password: '1234',
-            role: 'admin',
-            points: 0,
-            totalEarned: 0
-        },
-        {
-            id: 'mem-1',
-            phone: '0812345678',
-            fullname: 'นายสมชาย ใจดี',
-            password: '1234',
-            role: 'member',
-            points: 35,
-            totalEarned: 85
-        }
+        { id: 'admin-1', phone: 'admin', fullname: 'ผู้ดูแลร้านมักอาชีวะ', password: '1234', role: 'admin', points: 0, totalEarned: 0 },
+        { id: 'mem-1', phone: '0812345678', fullname: 'นายกิตติพงษ์ รักเรียน', password: '1234', role: 'member', points: 25, totalEarned: 85 }
     ],
     products: [
         { id: 'p-1', name: 'เอสเพรสโซ่เย็น', category: 'กาแฟ', price: 45, available: 1 },
@@ -85,14 +82,6 @@ const DEFAULT_DB = {
             desc: 'สะสมครบ 10 แต้ม แลกเครื่องดื่มเย็นฟรี 1 แก้วทันที',
             image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=1000&q=80',
             active: 1
-        },
-        {
-            id: 'promo-2',
-            badge: 'Happy Hour',
-            title: 'ทุกยอดซื้อ 20 บาท รับ 1 แต้มสะสม',
-            desc: 'แสดงบาร์โค้ดสมาชิกหน้าเคาน์เตอร์ก่อนชำระเงินทุกครั้ง',
-            image: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=1000&q=80',
-            active: 1
         }
     ],
     orders: [],
@@ -100,7 +89,7 @@ const DEFAULT_DB = {
     auditLogs: []
 };
 
-let db = loadDB();
+let db = loadLocalDB();
 let currentUser = null;
 let posCart = [];
 let posCategory = 'ทั้งหมด';
@@ -109,11 +98,12 @@ let rewardFilter = 'all';
 let reportPeriod = 'today';
 let currentPromoSlide = 0;
 let promoInterval = null;
+let realtimeSubscription = null;
 
 // ==========================================
-// 1. ระบบจัดการฐานข้อมูล (LocalStorage)
+// 1. ระบบซิงก์ข้อมูลเรียลไทม์ (Supabase + Cross-Tab)
 // ==========================================
-function loadDB() {
+function loadLocalDB() {
     try {
         const raw = localStorage.getItem(DB_KEY);
         if (!raw) {
@@ -126,10 +116,204 @@ function loadDB() {
     }
 }
 
-function saveDB() {
+function saveDB(eventPayload = null) {
     localStorage.setItem(DB_KEY, JSON.stringify(db));
+    if (syncChannel) {
+        syncChannel.postMessage({ type: 'DB_UPDATED', eventPayload, timestamp: Date.now() });
+    }
 }
 
+// ดักจับการเปลี่ยนแปลงแบบเรียลไทม์ระหว่างแท็บเบราว์เซอร์
+window.addEventListener('storage', (e) => {
+    if (e.key === DB_KEY) {
+        handleIncomingRealtimeSync();
+    }
+});
+
+if (syncChannel) {
+    syncChannel.onmessage = (event) => {
+        if (event.data?.type === 'DB_UPDATED') {
+            handleIncomingRealtimeSync(event.data.eventPayload);
+        }
+    };
+}
+
+function handleIncomingRealtimeSync(eventPayload = null) {
+    const prevUser = currentUser ? { ...currentUser } : null;
+    db = loadLocalDB();
+    if (!currentUser) return;
+
+    const updatedUser = db.users.find(u => String(u.id) === String(currentUser.id));
+    if (updatedUser) {
+        // แจ้งเตือนสมาชิกทันทีหากได้รับแต้มเพิ่มจากหน้า POS
+        if (updatedUser.role === 'member' && prevUser && updatedUser.points > prevUser.points) {
+            const diff = updatedUser.points - prevUser.points;
+            showToast(`คุณได้รับเพิ่ม +${diff} แต้ม! (รวม ${updatedUser.points} แต้ม)`);
+        }
+        currentUser = updatedUser;
+    }
+
+    if (currentUser.role === 'admin') {
+        initAdminDashboard(true);
+        // แจ้งเตือนแอดมินทันทีเมื่อมีลูกค้ากดแลกของรางวัล
+        if (eventPayload?.type === 'NEW_REDEMPTION' && eventPayload.record) {
+            triggerAdminRedeemAlert(eventPayload.record);
+        }
+    } else {
+        initMemberDashboard(true);
+        // เปิด E-Receipt เด้งบนหน้าจอมือถือลูกค้าอัตโนมัติเมื่อแอดมินคิดเงินเสร็จ
+        if (eventPayload?.type === 'NEW_ORDER' && String(eventPayload.order?.userId) === String(currentUser.id)) {
+            openReceiptModal(eventPayload.order, true);
+        }
+    }
+}
+
+// เชื่อมต่อ Supabase Realtime ข้ามอุปกรณ์
+async function syncFromSupabase(silent = true) {
+    if (!supabaseClient) return;
+    try {
+        const [usersRes, prodsRes, rewsRes, promosRes, ordersRes, redemsRes, settingsRes] = await Promise.all([
+            supabaseClient.from('users').select('*'),
+            supabaseClient.from('products').select('*').order('id', { ascending: true }),
+            supabaseClient.from('rewards').select('*').order('id', { ascending: true }),
+            supabaseClient.from('promotions').select('*').order('id', { ascending: false }),
+            supabaseClient.from('orders').select('*').order('created_at', { ascending: false }),
+            supabaseClient.from('redemptions').select('*, users(full_name, student_id, username), rewards(name, image)').order('created_at', { ascending: false }),
+            supabaseClient.from('settings').select('*')
+        ]);
+
+        if (usersRes.data) {
+            db.users = usersRes.data.map(u => ({
+                id: String(u.id),
+                phone: u.student_id || u.username,
+                fullname: u.full_name,
+                password: u.password,
+                role: u.role,
+                points: Number(u.points || 0),
+                totalEarned: Number(u.points || 0)
+            }));
+        }
+        if (prodsRes.data && prodsRes.data.length > 0) {
+            db.products = prodsRes.data.map(p => ({
+                id: String(p.id),
+                name: p.name,
+                category: p.category,
+                price: Number(p.price),
+                available: p.is_available ? 1 : 0
+            }));
+        }
+        if (rewsRes.data && rewsRes.data.length > 0) {
+            db.rewards = rewsRes.data.map(r => ({
+                id: String(r.id),
+                name: r.name,
+                desc: r.description || '',
+                points: Number(r.points_required),
+                stock: Number(r.stock),
+                image: r.image || ''
+            }));
+        }
+        if (promosRes.data) {
+            db.promotions = promosRes.data.map(p => ({
+                id: String(p.id),
+                badge: p.badge,
+                title: p.title,
+                desc: p.description || '',
+                image: p.image || '',
+                active: p.is_active ? 1 : 0
+            }));
+        }
+        if (ordersRes.data) {
+            db.orders = ordersRes.data.map(o => ({
+                billNo: o.bill_no,
+                userId: o.user_id ? String(o.user_id) : null,
+                customerName: o.customer_name,
+                customerPhone: o.customer_phone || '',
+                items: o.items || [],
+                note: o.note || '',
+                totalAmount: Number(o.total_amount),
+                paymentMethod: o.payment_method,
+                cashReceived: Number(o.cash_received),
+                changeAmount: Number(o.change_amount),
+                pointsEarned: Number(o.points_earned),
+                pointsBalanceAfter: Number(o.points_balance_after),
+                createdAt: o.created_at
+            }));
+        }
+        if (redemsRes.data) {
+            db.redemptions = redemsRes.data.map(r => ({
+                id: 'RED-' + r.id,
+                rawId: r.id,
+                userId: String(r.user_id),
+                memberName: r.users?.full_name || 'สมาชิก',
+                memberPhone: r.users?.student_id || r.users?.username || '-',
+                rewardId: String(r.reward_id),
+                rewardName: r.rewards?.name || 'ของรางวัล',
+                rewardImage: r.rewards?.image || '',
+                pointsSpent: Number(r.points_spent),
+                status: r.status === 'approved' ? 'แลกสำเร็จ' : r.status,
+                createdAt: r.created_at
+            }));
+        }
+        if (settingsRes.data) {
+            const bpp = settingsRes.data.find(s => s.setting_key === 'baht_per_point');
+            if (bpp) db.settings.bahtPerPoint = Number(bpp.setting_value) || 20;
+            const recCfg = settingsRes.data.find(s => s.setting_key === 'receipt_config');
+            if (recCfg) {
+                try { db.settings.receipt = { ...db.settings.receipt, ...JSON.parse(recCfg.setting_value) }; } catch (e) {}
+            }
+        }
+
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        if (currentUser) {
+            currentUser = db.users.find(u => String(u.id) === String(currentUser.id)) || currentUser;
+            if (currentUser.role === 'admin') initAdminDashboard(true);
+            else initMemberDashboard(true);
+        }
+        if (!silent) showToast('ซิงก์ข้อมูลจากคลาวด์สำเร็จ');
+    } catch (err) {
+        console.error('Supabase sync error:', err);
+    }
+}
+
+function startSupabaseRealtime() {
+    if (!supabaseClient || realtimeSubscription) return;
+
+    realtimeSubscription = supabaseClient
+        .channel('mug-rchewa-live')
+        .on('postgres_changes', { event: '*', schema: 'public' }, async (payload) => {
+            await syncFromSupabase(true);
+
+            // แจ้งเตือนแอดมินทันทีเมื่อมีการ insert ในตาราง redemptions
+            if (currentUser?.role === 'admin' && payload.table === 'redemptions' && payload.eventType === 'INSERT') {
+                const latest = db.redemptions[0];
+                if (latest) triggerAdminRedeemAlert(latest);
+            }
+
+            // เปิด E-Receipt บนหน้าจอสมาชิกทันทีเมื่อแอดมินออกบิลให้
+            if (currentUser?.role === 'member' && payload.table === 'orders' && payload.eventType === 'INSERT') {
+                if (String(payload.new?.user_id) === String(currentUser.id)) {
+                    const latestOrder = db.orders.find(o => o.billNo === payload.new.bill_no);
+                    if (latestOrder) openReceiptModal(latestOrder, true);
+                }
+            }
+        })
+        .subscribe();
+}
+
+function triggerAdminRedeemAlert(record) {
+    document.getElementById('admin-alert-reward-img').src = record.rewardImage || 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80';
+    document.getElementById('admin-alert-reward-name').textContent = record.rewardName;
+    document.getElementById('admin-alert-points').textContent = `ใช้แต้มสะสมไป ${record.pointsSpent} แต้ม`;
+    document.getElementById('admin-alert-member').textContent = record.memberName;
+    document.getElementById('admin-alert-phone').textContent = record.memberPhone;
+    document.getElementById('admin-alert-code').textContent = `#${record.id}`;
+    document.getElementById('admin-alert-time').textContent = formatDateTime(record.createdAt);
+    document.getElementById('admin-redeem-alert-modal').classList.remove('hidden');
+}
+
+// ==========================================
+// 2. ฟังก์ชันช่วยเหลือทั่วไป (Utilities)
+// ==========================================
 function showToast(message) {
     const container = document.getElementById('toast-container');
     if (!container) return;
@@ -157,17 +341,25 @@ function getMemberTier(totalEarned = 0) {
     return { name: 'MEMBER', class: 'tier-member', next: 'SILVER', target: 50 };
 }
 
+function closeModal(modalId) {
+    const el = document.getElementById(modalId);
+    if (el) el.classList.add('hidden');
+}
+
 // ==========================================
-// 2. ระบบเข้าสู่ระบบ / สมัครสมาชิก / ลืมรหัสผ่าน
+// 3. ระบบเข้าสู่ระบบ / สมัครสมาชิก / ลืมรหัสผ่าน
 // ==========================================
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
     setupImageDropzones();
+    if (supabaseClient) {
+        await syncFromSupabase(true);
+        startSupabaseRealtime();
+    }
+
     const savedUserId = localStorage.getItem('MUG_SESSION_USER_ID');
     if (savedUserId) {
-        const found = db.users.find(u => u.id === savedUserId);
-        if (found) {
-            loginSuccess(found, true);
-        }
+        const found = db.users.find(u => String(u.id) === String(savedUserId));
+        if (found) loginSuccess(found, true);
     }
 });
 
@@ -179,11 +371,13 @@ function switchAuthTab(tab) {
     document.getElementById('register-form').classList.toggle('active', tab === 'register');
 }
 
-function handleLogin(event) {
+async function handleLogin(event) {
     event.preventDefault();
     const username = document.getElementById('login-username').value.trim();
     const password = document.getElementById('login-password').value.trim();
     const remember = document.getElementById('login-remember').checked;
+
+    if (supabaseClient) await syncFromSupabase(true);
 
     const user = db.users.find(u => u.phone === username && u.password === password);
     if (!user) {
@@ -191,11 +385,8 @@ function handleLogin(event) {
         return;
     }
 
-    if (remember) {
-        localStorage.setItem('MUG_SESSION_USER_ID', user.id);
-    } else {
-        localStorage.removeItem('MUG_SESSION_USER_ID');
-    }
+    if (remember) localStorage.setItem('MUG_SESSION_USER_ID', String(user.id));
+    else localStorage.removeItem('MUG_SESSION_USER_ID');
 
     loginSuccess(user);
 }
@@ -218,12 +409,10 @@ function loginSuccess(user, silent = false) {
         initMemberDashboard();
     }
 
-    if (!silent) {
-        showToast(`ยินดีต้อนรับคุณ ${user.fullname}`);
-    }
+    if (!silent) showToast(`ยินดีต้อนรับคุณ ${user.fullname}`);
 }
 
-function handleRegister(event) {
+async function handleRegister(event) {
     event.preventDefault();
     const fullname = document.getElementById('reg-fullname').value.trim();
     const phone = document.getElementById('reg-studentid').value.trim();
@@ -238,15 +427,28 @@ function handleRegister(event) {
         return;
     }
 
-    const newUser = {
+    let newUser = {
         id: 'mem-' + Date.now(),
         phone,
         fullname,
         password,
         role: 'member',
-        points: 5, // แต้มโบนัสต้อนรับสมาชิกใหม่
+        points: 5,
         totalEarned: 5
     };
+
+    if (supabaseClient) {
+        const { data, error } = await supabaseClient
+            .from('users')
+            .insert([{ username: phone, student_id: phone, full_name: fullname, password, role: 'member', points: 5 }])
+            .select()
+            .single();
+        if (error) {
+            showToast('สมัครสมาชิกไม่สำเร็จ: ' + error.message);
+            return;
+        }
+        newUser.id = String(data.id);
+    }
 
     db.users.push(newUser);
     saveDB();
@@ -266,16 +468,17 @@ function handleLogout() {
     showToast('ออกจากระบบเรียบร้อยแล้ว');
 }
 
-function refreshCurrentView() {
-    db = loadDB();
-    if (!currentUser) return;
-    currentUser = db.users.find(u => u.id === currentUser.id) || currentUser;
-    if (currentUser.role === 'admin') {
-        initAdminDashboard();
+async function refreshCurrentView() {
+    if (supabaseClient) {
+        await syncFromSupabase(false);
     } else {
-        initMemberDashboard();
+        db = loadLocalDB();
+        if (!currentUser) return;
+        currentUser = db.users.find(u => String(u.id) === String(currentUser.id)) || currentUser;
+        if (currentUser.role === 'admin') initAdminDashboard();
+        else initMemberDashboard();
+        showToast('ซิงก์ข้อมูลล่าสุดเรียบร้อย');
     }
-    showToast('ซิงก์ข้อมูลล่าสุดเรียบร้อย');
 }
 
 function openForgotModal() {
@@ -283,7 +486,7 @@ function openForgotModal() {
     document.getElementById('forgot-modal').classList.remove('hidden');
 }
 
-function handleForgotPassword(event) {
+async function handleForgotPassword(event) {
     event.preventDefault();
     const phone = document.getElementById('forgot-phone').value.trim();
     const fullname = document.getElementById('forgot-fullname').value.trim();
@@ -302,21 +505,19 @@ function handleForgotPassword(event) {
     }
 
     user.password = newPass;
+    if (supabaseClient) {
+        await supabaseClient.from('users').update({ password: newPass }).eq('id', user.id);
+    }
     saveDB();
     closeModal('forgot-modal');
     showToast('เปลี่ยนรหัสผ่านสำเร็จ สามารถเข้าสู่ระบบได้ทันที');
 }
 
-function closeModal(modalId) {
-    const el = document.getElementById(modalId);
-    if (el) el.classList.add('hidden');
-}
-
 // ==========================================
-// 3. ระบบสำหรับสมาชิก (Member View)
+// 4. ระบบสำหรับสมาชิก (Member View)
 // ==========================================
-function initMemberDashboard() {
-    const user = db.users.find(u => u.id === currentUser.id);
+function initMemberDashboard(isRealtimeUpdate = false) {
+    const user = db.users.find(u => String(u.id) === String(currentUser.id));
     if (!user) return;
     currentUser = user;
 
@@ -325,7 +526,6 @@ function initMemberDashboard() {
     document.getElementById('mem-current-points').textContent = user.points;
     document.getElementById('mem-rate-info').textContent = `ทุกยอดซื้อ ${db.settings.bahtPerPoint} บาท รับ 1 แต้ม`;
 
-    // ระดับสมาชิก & แถบความคืบหน้า
     const tier = getMemberTier(user.totalEarned || user.points);
     const tierBadge = document.getElementById('mem-tier-badge');
     tierBadge.className = `tier-badge ${tier.class}`;
@@ -345,8 +545,7 @@ function initMemberDashboard() {
         document.getElementById('mem-goal-bar').style.width = '100%';
     }
 
-    // สร้างบาร์โค้ด
-    if (window.JsBarcode) {
+    if (!isRealtimeUpdate && window.JsBarcode) {
         try {
             JsBarcode('#member-barcode', user.phone, {
                 format: 'CODE128',
@@ -359,7 +558,7 @@ function initMemberDashboard() {
         } catch (e) {}
     }
 
-    renderMemberPromos();
+    if (!isRealtimeUpdate) renderMemberPromos();
     renderMemberRewards();
     renderMemberEarnHistory();
     renderMemberRedeemHistory();
@@ -492,26 +691,19 @@ function renderMemberRewards() {
     }).join('');
 }
 
-function redeemReward(rewardId) {
-    const reward = db.rewards.find(r => r.id === rewardId);
-    const user = db.users.find(u => u.id === currentUser.id);
+async function redeemReward(rewardId) {
+    const reward = db.rewards.find(r => String(r.id) === String(rewardId));
+    const user = db.users.find(u => String(u.id) === String(currentUser.id));
     if (!reward || !user) return;
 
-    if (reward.stock <= 0) {
-        showToast('ขออภัย ของรางวัลนี้หมดชั่วคราว');
-        return;
-    }
-    if (user.points < reward.points) {
-        showToast('แต้มสะสมของคุณไม่เพียงพอ');
-        return;
-    }
-
+    if (reward.stock <= 0) return showToast('ขออภัย ของรางวัลนี้หมดชั่วคราว');
+    if (user.points < reward.points) return showToast('แต้มสะสมของคุณไม่เพียงพอ');
     if (!confirm(`ยืนยันใช้ ${reward.points} แต้ม เพื่อแลก "${reward.name}" ใช่หรือไม่?`)) return;
 
     user.points -= reward.points;
     reward.stock -= 1;
 
-    const record = {
+    let record = {
         id: 'RED-' + Math.floor(1000 + Math.random() * 9000),
         userId: user.id,
         memberName: user.fullname,
@@ -524,9 +716,20 @@ function redeemReward(rewardId) {
         createdAt: new Date().toISOString()
     };
 
+    if (supabaseClient) {
+        await supabaseClient.from('users').update({ points: user.points }).eq('id', user.id);
+        await supabaseClient.from('rewards').update({ stock: reward.stock }).eq('id', reward.id);
+        const { data } = await supabaseClient
+            .from('redemptions')
+            .insert([{ user_id: user.id, reward_id: reward.id, points_spent: reward.points, status: 'approved' }])
+            .select()
+            .single();
+        if (data) record.id = 'RED-' + data.id;
+    }
+
     db.redemptions.unshift(record);
-    saveDB();
-    initMemberDashboard();
+    saveDB({ type: 'NEW_REDEMPTION', record });
+    initMemberDashboard(true);
     openTicketModal(record);
     showToast(`แลก "${reward.name}" สำเร็จ!`);
 }
@@ -543,7 +746,7 @@ function openTicketModal(record) {
 
 function renderMemberEarnHistory() {
     const tbody = document.getElementById('mem-earn-tbody');
-    const myOrders = db.orders.filter(o => o.userId === currentUser.id);
+    const myOrders = db.orders.filter(o => String(o.userId) === String(currentUser.id));
     if (myOrders.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">ยังไม่มีประวัติการซื้อสินค้า</td></tr>`;
         return;
@@ -570,7 +773,7 @@ function renderMemberEarnHistory() {
 
 function renderMemberRedeemHistory() {
     const tbody = document.getElementById('mem-redeem-tbody');
-    const myRedemptions = db.redemptions.filter(r => r.userId === currentUser.id);
+    const myRedemptions = db.redemptions.filter(r => String(r.userId) === String(currentUser.id));
     if (myRedemptions.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">ยังไม่มีประวัติการแลกของรางวัล</td></tr>`;
         return;
@@ -601,7 +804,7 @@ function openProfileModal() {
     document.getElementById('profile-modal').classList.remove('hidden');
 }
 
-function saveMemberProfile(event) {
+async function saveMemberProfile(event) {
     event.preventDefault();
     const fullname = document.getElementById('prof-fullname').value.trim();
     const phone = document.getElementById('prof-phone').value.trim();
@@ -609,30 +812,30 @@ function saveMemberProfile(event) {
     const newPass = document.getElementById('prof-new-password').value.trim();
     const confirmPass = document.getElementById('prof-confirm-password').value.trim();
 
-    if (db.users.some(u => u.id !== currentUser.id && u.phone === phone)) {
-        showToast('เบอร์โทรศัพท์นี้มีผู้ใช้งานแล้ว');
-        return;
+    if (db.users.some(u => String(u.id) !== String(currentUser.id) && u.phone === phone)) {
+        return showToast('เบอร์โทรศัพท์นี้มีผู้ใช้งานแล้ว');
     }
-    if (db.users.some(u => u.id !== currentUser.id && u.fullname.toLowerCase() === fullname.toLowerCase())) {
-        showToast('ชื่อ-นามสกุลนี้ซ้ำกับสมาชิกท่านอื่น');
-        return;
+    if (db.users.some(u => String(u.id) !== String(currentUser.id) && u.fullname.toLowerCase() === fullname.toLowerCase())) {
+        return showToast('ชื่อ-นามสกุลนี้ซ้ำกับสมาชิกท่านอื่น');
     }
 
-    const user = db.users.find(u => u.id === currentUser.id);
+    const user = db.users.find(u => String(u.id) === String(currentUser.id));
     if (newPass) {
-        if (oldPass !== user.password) {
-            showToast('รหัสผ่านเดิมไม่ถูกต้อง');
-            return;
-        }
-        if (newPass !== confirmPass) {
-            showToast('รหัสผ่านใหม่ทั้ง 2 ช่องไม่ตรงกัน');
-            return;
-        }
+        if (oldPass !== user.password) return showToast('รหัสผ่านเดิมไม่ถูกต้อง');
+        if (newPass !== confirmPass) return showToast('รหัสผ่านใหม่ทั้ง 2 ช่องไม่ตรงกัน');
         user.password = newPass;
     }
 
     user.fullname = fullname;
     user.phone = phone;
+
+    if (supabaseClient) {
+        await supabaseClient
+            .from('users')
+            .update({ full_name: fullname, student_id: phone, username: phone, password: user.password })
+            .eq('id', user.id);
+    }
+
     saveDB();
     closeModal('profile-modal');
     document.getElementById('nav-user-name').textContent = user.fullname;
@@ -641,9 +844,9 @@ function saveMemberProfile(event) {
 }
 
 // ==========================================
-// 4. ระบบสำหรับผู้ดูแลร้าน & หน้าขาย POS (Admin View)
+// 5. ระบบสำหรับผู้ดูแลร้าน & หน้าขาย POS (Admin View)
 // ==========================================
-function initAdminDashboard() {
+function initAdminDashboard(isRealtimeUpdate = false) {
     updateAdminKPIs();
     document.getElementById('setting-baht-per-point').value = db.settings.bahtPerPoint;
     document.getElementById('pos-current-rate-label').textContent = db.settings.bahtPerPoint;
@@ -654,7 +857,7 @@ function initAdminDashboard() {
     renderPOSCart();
     renderAdminProducts();
     renderAdminReports();
-    loadReceiptSettingsForm();
+    if (!isRealtimeUpdate) loadReceiptSettingsForm();
     renderAdminRedemptions();
     renderAdminPromotions();
     renderAdminMembers();
@@ -682,29 +885,30 @@ function switchAdminTab(tabName, btnEl) {
     if (tabName === 'receipt-settings') loadReceiptSettingsForm();
 }
 
-function handleUpdateRate(event) {
+async function handleUpdateRate(event) {
     event.preventDefault();
     const val = parseInt(document.getElementById('setting-baht-per-point').value, 10);
     if (!val || val < 1) return;
     db.settings.bahtPerPoint = val;
+
+    if (supabaseClient) {
+        await supabaseClient.from('settings').upsert({ setting_key: 'baht_per_point', setting_value: String(val) });
+    }
+
     saveDB();
     document.getElementById('pos-current-rate-label').textContent = val;
     renderPOSCart();
     showToast(`อัปเดตอัตราคำนวณแต้มเป็นทุก ${val} บาท = 1 แต้ม`);
 }
 
-// --- 4.1 หน้าขาย POS คาเฟ่ ---
 function renderPOSCategories() {
     const bar = document.getElementById('pos-category-tabs');
     const availableProducts = db.products.filter(p => Number(p.available) === 1);
     const categories = ['ทั้งหมด', ...new Set(availableProducts.map(p => p.category))];
-
     if (!categories.includes(posCategory)) posCategory = 'ทั้งหมด';
 
     bar.innerHTML = categories.map(cat => `
-        <button type="button" class="pos-cat-btn ${posCategory === cat ? 'active' : ''}" onclick="selectPOSCategory('${cat}')">
-            ${cat}
-        </button>
+        <button type="button" class="pos-cat-btn ${posCategory === cat ? 'active' : ''}" onclick="selectPOSCategory('${cat}')">${cat}</button>
     `).join('');
 }
 
@@ -717,9 +921,7 @@ function selectPOSCategory(cat) {
 function renderPOSMenuGrid() {
     const grid = document.getElementById('pos-menu-grid');
     let list = db.products.filter(p => Number(p.available) === 1);
-    if (posCategory !== 'ทั้งหมด') {
-        list = list.filter(p => p.category === posCategory);
-    }
+    if (posCategory !== 'ทั้งหมด') list = list.filter(p => p.category === posCategory);
 
     if (list.length === 0) {
         grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:24px; color:var(--text-muted);">ไม่มีรายการเมนูพร้อมขายในหมวดหมู่นี้</div>`;
@@ -727,7 +929,7 @@ function renderPOSMenuGrid() {
     }
 
     grid.innerHTML = list.map(p => {
-        const inCart = posCart.find(c => c.productId === p.id);
+        const inCart = posCart.find(c => String(c.productId) === String(p.id));
         return `
             <button type="button" class="pos-menu-btn ${inCart ? 'in-cart' : ''}" onclick="addToPOSCart('${p.id}')">
                 ${inCart ? `<span class="pos-menu-qty-badge">${inCart.qty}</span>` : ''}
@@ -740,31 +942,22 @@ function renderPOSMenuGrid() {
 }
 
 function addToPOSCart(productId) {
-    const prod = db.products.find(p => p.id === productId);
+    const prod = db.products.find(p => String(p.id) === String(productId));
     if (!prod) return;
 
-    const existing = posCart.find(c => c.productId === productId);
-    if (existing) {
-        existing.qty += 1;
-    } else {
-        posCart.push({
-            productId: prod.id,
-            name: prod.name,
-            price: Number(prod.price),
-            qty: 1
-        });
-    }
+    const existing = posCart.find(c => String(c.productId) === String(productId));
+    if (existing) existing.qty += 1;
+    else posCart.push({ productId: prod.id, name: prod.name, price: Number(prod.price), qty: 1 });
+
     renderPOSMenuGrid();
     renderPOSCart();
 }
 
 function updatePOSCartQty(productId, delta) {
-    const idx = posCart.findIndex(c => c.productId === productId);
+    const idx = posCart.findIndex(c => String(c.productId) === String(productId));
     if (idx === -1) return;
     posCart[idx].qty += delta;
-    if (posCart[idx].qty <= 0) {
-        posCart.splice(idx, 1);
-    }
+    if (posCart[idx].qty <= 0) posCart.splice(idx, 1);
     renderPOSMenuGrid();
     renderPOSCart();
 }
@@ -798,7 +991,7 @@ function handlePOSMemberSearch() {
 
     const found = db.users.find(u => u.role === 'member' && (u.phone === query || u.fullname === query));
     if (found) {
-        hiddenId.value = found.id;
+        hiddenId.value = String(found.id);
         statusBox.innerHTML = `
             <span style="display:inline-flex; align-items:center; gap:6px; background:#DCFCE7; color:#166534; padding:4px 10px; border-radius:8px; font-size:12.5px; font-weight:600;">
                 <i class="fa-solid fa-circle-check"></i> สมาชิก: ${found.fullname} (คงเหลือ ${found.points} แต้ม)
@@ -878,8 +1071,7 @@ function setExactCash() {
 
 function addCashReceived(amount) {
     const input = document.getElementById('pos-cash-received');
-    const current = Number(input.value) || 0;
-    input.value = current + amount;
+    input.value = (Number(input.value) || 0) + amount;
     calculatePOSChange();
 }
 
@@ -891,11 +1083,8 @@ function calculatePOSChange() {
     document.getElementById('pos-change-amount').textContent = `${change.toLocaleString()} ฿`;
 }
 
-function handleCheckoutPOS() {
-    if (posCart.length === 0) {
-        showToast('กรุณาเลือกเมนูสินค้าอย่างน้อย 1 รายการ');
-        return;
-    }
+async function handleCheckoutPOS() {
+    if (posCart.length === 0) return showToast('กรุณาเลือกเมนูสินค้าอย่างน้อย 1 รายการ');
 
     const totalAmount = posCart.reduce((s, i) => s + (i.price * i.qty), 0);
     let cashReceived = totalAmount;
@@ -904,15 +1093,12 @@ function handleCheckoutPOS() {
     if (posPaymentMethod === 'cash') {
         const rawCash = document.getElementById('pos-cash-received').value;
         cashReceived = rawCash === '' ? totalAmount : Number(rawCash);
-        if (cashReceived < totalAmount) {
-            showToast('จำนวนเงินสดที่รับมาน้อยกว่ายอดรวมบิล');
-            return;
-        }
+        if (cashReceived < totalAmount) return showToast('จำนวนเงินสดที่รับมาน้อยกว่ายอดรวมบิล');
         changeAmount = cashReceived - totalAmount;
     }
 
     const memberId = document.getElementById('pos-selected-user-id').value;
-    const member = memberId ? db.users.find(u => u.id === memberId) : null;
+    const member = memberId ? db.users.find(u => String(u.id) === String(memberId)) : null;
     const pointsEarned = member ? Math.floor(totalAmount / db.settings.bahtPerPoint) : 0;
     const note = document.getElementById('pos-note').value.trim();
 
@@ -940,8 +1126,34 @@ function handleCheckoutPOS() {
         createdAt: new Date().toISOString()
     };
 
+    if (supabaseClient) {
+        if (member) {
+            await supabaseClient.from('users').update({ points: member.points }).eq('id', member.id);
+            await supabaseClient.from('point_history').insert([{
+                user_id: member.id,
+                amount: totalAmount,
+                points_earned: pointsEarned,
+                note: `บิล #${billNo}${note ? ' - ' + note : ''}`
+            }]);
+        }
+        await supabaseClient.from('orders').insert([{
+            bill_no: billNo,
+            user_id: member ? member.id : null,
+            customer_name: order.customerName,
+            customer_phone: order.customerPhone,
+            items: order.items,
+            note,
+            total_amount: totalAmount,
+            payment_method: posPaymentMethod,
+            cash_received: cashReceived,
+            change_amount: changeAmount,
+            points_earned: pointsEarned,
+            points_balance_after: newBalance
+        }]);
+    }
+
     db.orders.unshift(order);
-    saveDB();
+    saveDB({ type: 'NEW_ORDER', order });
 
     clearPOSCart();
     updateAdminKPIs();
@@ -953,7 +1165,6 @@ function handleCheckoutPOS() {
     showToast(`บันทึกบิล #${billNo} เรียบร้อยแล้ว`);
 }
 
-// --- 4.2 ใบเสร็จรับเงินอิเล็กทรอนิกส์ (E-Receipt Modal) ---
 function openReceiptByBill(billNo) {
     const order = db.orders.find(o => o.billNo === billNo);
     if (order) openReceiptModal(order, true);
@@ -961,7 +1172,6 @@ function openReceiptByBill(billNo) {
 
 function openReceiptModal(order, isMemberView = false) {
     const cfg = db.settings.receipt;
-
     document.getElementById('rec-ereceipt-banner').style.display = isMemberView ? 'block' : 'none';
 
     const logoEl = document.getElementById('rec-logo-img');
@@ -1037,7 +1247,6 @@ function openReceiptModal(order, isMemberView = false) {
 
     document.getElementById('rec-footer-1').textContent = cfg.footer1;
     document.getElementById('rec-footer-2').textContent = cfg.footer2;
-
     document.getElementById('pos-receipt-modal').classList.remove('hidden');
 }
 
@@ -1045,13 +1254,11 @@ function printPOSReceipt() {
     window.print();
 }
 
-// --- 4.3 จัดการเมนูสินค้าของร้าน ---
+// --- จัดการเมนูสินค้า ---
 function renderAdminProducts() {
     const tbody = document.getElementById('admin-products-tbody');
     const keyword = (document.getElementById('product-search')?.value || '').trim().toLowerCase();
-    const list = db.products.filter(p =>
-        p.name.toLowerCase().includes(keyword) || p.category.toLowerCase().includes(keyword)
-    );
+    const list = db.products.filter(p => p.name.toLowerCase().includes(keyword) || p.category.toLowerCase().includes(keyword));
 
     if (list.length === 0) {
         tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">ไม่พบรายการเมนู</td></tr>`;
@@ -1080,7 +1287,7 @@ function openProductModal(productId = null) {
     document.getElementById('product-form').reset();
     document.getElementById('edit-product-id').value = productId || '';
     if (productId) {
-        const p = db.products.find(item => item.id === productId);
+        const p = db.products.find(item => String(item.id) === String(productId));
         if (!p) return;
         document.getElementById('product-modal-title').textContent = 'แก้ไขเมนูสินค้า';
         document.getElementById('modal-prod-name').value = p.name;
@@ -1094,7 +1301,7 @@ function openProductModal(productId = null) {
     document.getElementById('product-modal').classList.remove('hidden');
 }
 
-function saveProduct(event) {
+async function saveProduct(event) {
     event.preventDefault();
     const id = document.getElementById('edit-product-id').value;
     const name = document.getElementById('modal-prod-name').value.trim();
@@ -1103,16 +1310,18 @@ function saveProduct(event) {
     const available = Number(document.getElementById('modal-prod-available').value);
 
     if (id) {
-        const prod = db.products.find(p => p.id === id);
+        const prod = db.products.find(p => String(p.id) === String(id));
         if (prod) Object.assign(prod, { name, category, price, available });
+        if (supabaseClient) {
+            await supabaseClient.from('products').update({ name, category, price, is_available: available === 1 }).eq('id', id);
+        }
     } else {
-        db.products.push({
-            id: 'p-' + Date.now(),
-            name,
-            category,
-            price,
-            available
-        });
+        let newId = 'p-' + Date.now();
+        if (supabaseClient) {
+            const { data } = await supabaseClient.from('products').insert([{ name, category, price, is_available: available === 1 }]).select().single();
+            if (data) newId = String(data.id);
+        }
+        db.products.push({ id: newId, name, category, price, available });
     }
 
     saveDB();
@@ -1123,9 +1332,10 @@ function saveProduct(event) {
     showToast('บันทึกข้อมูลเมนูเรียบร้อยแล้ว');
 }
 
-function deleteProduct(productId) {
+async function deleteProduct(productId) {
     if (!confirm('ยืนยันลบเมนูนี้ออกจากระบบ?')) return;
-    db.products = db.products.filter(p => p.id !== productId);
+    db.products = db.products.filter(p => String(p.id) !== String(productId));
+    if (supabaseClient) await supabaseClient.from('products').delete().eq('id', productId);
     saveDB();
     renderPOSCategories();
     renderPOSMenuGrid();
@@ -1133,7 +1343,7 @@ function deleteProduct(productId) {
     showToast('ลบเมนูเรียบร้อยแล้ว');
 }
 
-// --- 4.4 ประวัติบิล & รายงานสรุปยอด ---
+// --- รายงาน ---
 function setReportPeriod(period) {
     reportPeriod = period;
     ['today', 'week', 'month', 'all'].forEach(p => {
@@ -1147,15 +1357,9 @@ function getFilteredOrders() {
     const now = new Date();
     return db.orders.filter(o => {
         const d = new Date(o.createdAt);
-        if (reportPeriod === 'today') {
-            return d.toDateString() === now.toDateString();
-        }
-        if (reportPeriod === 'week') {
-            return (now - d) <= 7 * 24 * 60 * 60 * 1000;
-        }
-        if (reportPeriod === 'month') {
-            return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-        }
+        if (reportPeriod === 'today') return d.toDateString() === now.toDateString();
+        if (reportPeriod === 'week') return (now - d) <= 7 * 24 * 60 * 60 * 1000;
+        if (reportPeriod === 'month') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
         return true;
     });
 }
@@ -1184,7 +1388,6 @@ function renderAdminReports() {
                 <small>คำนวณจากอัตรา ${db.settings.bahtPerPoint} บาท/แต้ม</small>
             </div>
         </div>
-
         <h4 style="margin-bottom: 10px;">รายการบิลขายย้อนหลัง</h4>
         <div class="table-responsive" style="margin-bottom: 22px;">
             <table class="data-table">
@@ -1222,7 +1425,6 @@ function renderAdminReports() {
                 </tbody>
             </table>
         </div>
-
         <h4 style="margin-bottom: 10px;">ประวัติการปรับแก้แต้มสมาชิก (Audit Log)</h4>
         <div class="table-responsive">
             <table class="data-table">
@@ -1253,10 +1455,7 @@ function renderAdminReports() {
 
 function exportReportCSV() {
     const orders = getFilteredOrders();
-    if (orders.length === 0) {
-        showToast('ไม่มีข้อมูลบิลสำหรับส่งออก CSV');
-        return;
-    }
+    if (orders.length === 0) return showToast('ไม่มีข้อมูลบิลสำหรับส่งออก CSV');
 
     const headers = ['BillNo', 'DateTime', 'Customer', 'Phone', 'Items', 'PaymentMethod', 'TotalAmount', 'PointsEarned'];
     const rows = orders.map(o => [
@@ -1281,7 +1480,7 @@ function exportReportCSV() {
     showToast('ดาวน์โหลดไฟล์รายงาน CSV เรียบร้อยแล้ว');
 }
 
-// --- 4.5 ตั้งค่าใบเสร็จ (Receipt Customizer) ---
+// --- ตั้งค่าใบเสร็จ ---
 function loadReceiptSettingsForm() {
     const cfg = db.settings.receipt;
     document.getElementById('modal-reclogo-image').value = cfg.logo || '';
@@ -1300,7 +1499,6 @@ function loadReceiptSettingsForm() {
     } else {
         previewBox.style.display = 'none';
     }
-
     updateReceiptLivePreview();
 }
 
@@ -1314,23 +1512,15 @@ function updateReceiptLivePreview() {
     const showPoints = document.getElementById('rec-cfg-show-points').checked;
 
     const prevLogo = document.getElementById('prev-rec-logo');
-    if (logo) {
-        prevLogo.src = logo;
-        prevLogo.style.display = 'block';
-    } else {
-        prevLogo.style.display = 'none';
-    }
+    if (logo) { prevLogo.src = logo; prevLogo.style.display = 'block'; }
+    else { prevLogo.style.display = 'none'; }
 
     document.getElementById('prev-rec-shop-name').textContent = shopName;
     document.getElementById('prev-rec-subtitle').textContent = subtitle;
 
     const prevAddr = document.getElementById('prev-rec-address');
-    if (address) {
-        prevAddr.textContent = address;
-        prevAddr.style.display = 'block';
-    } else {
-        prevAddr.style.display = 'none';
-    }
+    if (address) { prevAddr.textContent = address; prevAddr.style.display = 'block'; }
+    else { prevAddr.style.display = 'none'; }
 
     document.getElementById('prev-rec-footer-1').textContent = footer1;
     document.getElementById('prev-rec-footer-2').textContent = footer2;
@@ -1343,7 +1533,7 @@ function clearReceiptLogo() {
     updateReceiptLivePreview();
 }
 
-function saveReceiptSettings(event) {
+async function saveReceiptSettings(event) {
     event.preventDefault();
     db.settings.receipt = {
         logo: document.getElementById('modal-reclogo-image').value,
@@ -1354,11 +1544,17 @@ function saveReceiptSettings(event) {
         footer2: document.getElementById('rec-cfg-footer-2').value.trim(),
         showPoints: document.getElementById('rec-cfg-show-points').checked
     };
+    if (supabaseClient) {
+        await supabaseClient.from('settings').upsert({
+            setting_key: 'receipt_config',
+            setting_value: JSON.stringify(db.settings.receipt)
+        });
+    }
     saveDB();
     showToast('บันทึกการตั้งค่าใบเสร็จเรียบร้อยแล้ว');
 }
 
-// --- 4.6 ประวัติการแลกของรางวัล (Admin) ---
+// --- ประวัติการแลกรางวัล ---
 function renderAdminRedemptions() {
     const tbody = document.getElementById('admin-redemptions-tbody');
     if (db.redemptions.length === 0) {
@@ -1378,7 +1574,7 @@ function renderAdminRedemptions() {
     `).join('');
 }
 
-// --- 4.7 จัดการแบนเนอร์โปรโมชั่น (Admin) ---
+// --- จัดการโปรโมชั่น ---
 function renderAdminPromotions() {
     const grid = document.getElementById('admin-promos-grid');
     if (db.promotions.length === 0) {
@@ -1413,7 +1609,7 @@ function openPromoModal(promoId = null) {
     document.getElementById('promo-form').reset();
     document.getElementById('edit-promo-id').value = promoId || '';
     if (promoId) {
-        const p = db.promotions.find(item => item.id === promoId);
+        const p = db.promotions.find(item => String(item.id) === String(promoId));
         if (!p) return;
         document.getElementById('promo-modal-title').textContent = 'แก้ไขแบนเนอร์โปรโมชั่น';
         document.getElementById('modal-promo-badge').value = p.badge;
@@ -1429,7 +1625,7 @@ function openPromoModal(promoId = null) {
     document.getElementById('promo-modal').classList.remove('hidden');
 }
 
-function savePromotion(event) {
+async function savePromotion(event) {
     event.preventDefault();
     const id = document.getElementById('edit-promo-id').value;
     const badge = document.getElementById('modal-promo-badge').value.trim();
@@ -1439,10 +1635,18 @@ function savePromotion(event) {
     const active = Number(document.getElementById('modal-promo-active').value);
 
     if (id) {
-        const p = db.promotions.find(item => item.id === id);
+        const p = db.promotions.find(item => String(item.id) === String(id));
         if (p) Object.assign(p, { badge, title, desc, image, active });
+        if (supabaseClient) {
+            await supabaseClient.from('promotions').update({ badge, title, description: desc, image, is_active: active === 1 }).eq('id', id);
+        }
     } else {
-        db.promotions.push({ id: 'promo-' + Date.now(), badge, title, desc, image, active });
+        let newId = 'promo-' + Date.now();
+        if (supabaseClient) {
+            const { data } = await supabaseClient.from('promotions').insert([{ badge, title, description: desc, image, is_active: active === 1 }]).select().single();
+            if (data) newId = String(data.id);
+        }
+        db.promotions.push({ id: newId, badge, title, desc, image, active });
     }
 
     saveDB();
@@ -1451,22 +1655,20 @@ function savePromotion(event) {
     showToast('บันทึกแบนเนอร์โปรโมชั่นเรียบร้อยแล้ว');
 }
 
-function deletePromotion(promoId) {
+async function deletePromotion(promoId) {
     if (!confirm('ยืนยันลบแบนเนอร์โปรโมชั่นนี้?')) return;
-    db.promotions = db.promotions.filter(p => p.id !== promoId);
+    db.promotions = db.promotions.filter(p => String(p.id) !== String(promoId));
+    if (supabaseClient) await supabaseClient.from('promotions').delete().eq('id', promoId);
     saveDB();
     renderAdminPromotions();
     showToast('ลบโปรโมชั่นเรียบร้อยแล้ว');
 }
 
-// --- 4.8 จัดการข้อมูลสมาชิก (Admin CRUD) ---
+// --- จัดการสมาชิก ---
 function renderAdminMembers() {
     const tbody = document.getElementById('admin-members-tbody');
     const keyword = (document.getElementById('member-search')?.value || '').trim().toLowerCase();
-    const members = db.users.filter(u =>
-        u.role === 'member' &&
-        (u.fullname.toLowerCase().includes(keyword) || u.phone.includes(keyword))
-    );
+    const members = db.users.filter(u => u.role === 'member' && (u.fullname.toLowerCase().includes(keyword) || u.phone.includes(keyword)));
 
     if (members.length === 0) {
         tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">ไม่พบข้อมูลสมาชิก</td></tr>`;
@@ -1496,7 +1698,7 @@ function openMemberModal(memberId = null) {
     const reasonGroup = document.getElementById('member-edit-reason-group');
 
     if (memberId) {
-        const m = db.users.find(u => u.id === memberId);
+        const m = db.users.find(u => String(u.id) === String(memberId));
         if (!m) return;
         document.getElementById('member-modal-title').textContent = 'แก้ไขข้อมูลสมาชิก';
         document.getElementById('modal-mem-studentid').value = m.phone;
@@ -1513,7 +1715,7 @@ function openMemberModal(memberId = null) {
     document.getElementById('member-modal').classList.remove('hidden');
 }
 
-function saveMember(event) {
+async function saveMember(event) {
     event.preventDefault();
     const id = document.getElementById('edit-member-id').value;
     const phone = document.getElementById('modal-mem-studentid').value.trim();
@@ -1522,13 +1724,12 @@ function saveMember(event) {
     const points = Number(document.getElementById('modal-mem-points').value);
     const reason = document.getElementById('modal-mem-reason').value.trim();
 
-    if (db.users.some(u => u.id !== id && u.phone === phone)) {
-        showToast('เบอร์โทรศัพท์นี้มีในระบบแล้ว');
-        return;
+    if (db.users.some(u => String(u.id) !== String(id) && u.phone === phone)) {
+        return showToast('เบอร์โทรศัพท์นี้มีในระบบแล้ว');
     }
 
     if (id) {
-        const m = db.users.find(u => u.id === id);
+        const m = db.users.find(u => String(u.id) === String(id));
         if (m) {
             if (m.points !== points) {
                 db.auditLogs.unshift({
@@ -1539,17 +1740,17 @@ function saveMember(event) {
                 });
             }
             Object.assign(m, { phone, fullname, password, points });
+            if (supabaseClient) {
+                await supabaseClient.from('users').update({ student_id: phone, username: phone, full_name: fullname, password, points }).eq('id', id);
+            }
         }
     } else {
-        db.users.push({
-            id: 'mem-' + Date.now(),
-            phone,
-            fullname,
-            password,
-            role: 'member',
-            points,
-            totalEarned: points
-        });
+        let newId = 'mem-' + Date.now();
+        if (supabaseClient) {
+            const { data } = await supabaseClient.from('users').insert([{ student_id: phone, username: phone, full_name: fullname, password, role: 'member', points }]).select().single();
+            if (data) newId = String(data.id);
+        }
+        db.users.push({ id: newId, phone, fullname, password, role: 'member', points, totalEarned: points });
     }
 
     saveDB();
@@ -1560,9 +1761,10 @@ function saveMember(event) {
     showToast('บันทึกข้อมูลสมาชิกเรียบร้อยแล้ว');
 }
 
-function deleteMember(memberId) {
+async function deleteMember(memberId) {
     if (!confirm('ยืนยันลบสมาชิกท่านนี้ออกจากระบบ?')) return;
-    db.users = db.users.filter(u => u.id !== memberId);
+    db.users = db.users.filter(u => String(u.id) !== String(memberId));
+    if (supabaseClient) await supabaseClient.from('users').delete().eq('id', memberId);
     saveDB();
     updateAdminKPIs();
     populatePOSMemberDatalist();
@@ -1570,7 +1772,7 @@ function deleteMember(memberId) {
     showToast('ลบข้อมูลสมาชิกเรียบร้อยแล้ว');
 }
 
-// --- 4.9 จัดการของรางวัล (Admin CRUD) ---
+// --- จัดการของรางวัล ---
 function renderAdminRewards() {
     const grid = document.getElementById('admin-rewards-grid');
     if (db.rewards.length === 0) {
@@ -1603,7 +1805,7 @@ function openRewardModal(rewardId = null) {
     document.getElementById('reward-form').reset();
     document.getElementById('edit-reward-id').value = rewardId || '';
     if (rewardId) {
-        const r = db.rewards.find(item => item.id === rewardId);
+        const r = db.rewards.find(item => String(item.id) === String(rewardId));
         if (!r) return;
         document.getElementById('reward-modal-title').textContent = 'แก้ไขของรางวัล';
         document.getElementById('modal-rew-name').value = r.name;
@@ -1618,7 +1820,7 @@ function openRewardModal(rewardId = null) {
     document.getElementById('reward-modal').classList.remove('hidden');
 }
 
-function saveReward(event) {
+async function saveReward(event) {
     event.preventDefault();
     const id = document.getElementById('edit-reward-id').value;
     const name = document.getElementById('modal-rew-name').value.trim();
@@ -1628,10 +1830,18 @@ function saveReward(event) {
     const image = document.getElementById('modal-rew-image').value || 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80';
 
     if (id) {
-        const r = db.rewards.find(item => item.id === id);
+        const r = db.rewards.find(item => String(item.id) === String(id));
         if (r) Object.assign(r, { name, desc, points, stock, image });
+        if (supabaseClient) {
+            await supabaseClient.from('rewards').update({ name, description: desc, points_required: points, stock, image }).eq('id', id);
+        }
     } else {
-        db.rewards.push({ id: 'r-' + Date.now(), name, desc, points, stock, image });
+        let newId = 'r-' + Date.now();
+        if (supabaseClient) {
+            const { data } = await supabaseClient.from('rewards').insert([{ name, description: desc, points_required: points, stock, image }]).select().single();
+            if (data) newId = String(data.id);
+        }
+        db.rewards.push({ id: newId, name, desc, points, stock, image });
     }
 
     saveDB();
@@ -1640,16 +1850,17 @@ function saveReward(event) {
     showToast('บันทึกข้อมูลของรางวัลเรียบร้อยแล้ว');
 }
 
-function deleteReward(rewardId) {
+async function deleteReward(rewardId) {
     if (!confirm('ยืนยันลบของรางวัลนี้?')) return;
-    db.rewards = db.rewards.filter(r => r.id !== rewardId);
+    db.rewards = db.rewards.filter(r => String(r.id) !== String(rewardId));
+    if (supabaseClient) await supabaseClient.from('rewards').delete().eq('id', rewardId);
     saveDB();
     renderAdminRewards();
     showToast('ลบของรางวัลเรียบร้อยแล้ว');
 }
 
 // ==========================================
-// 5. ระบบอัปโหลดรูปภาพ (Image Dropzone + Auto Resize)
+// 6. ระบบอัปโหลดรูปภาพ (Dropzone)
 // ==========================================
 function setupImageDropzones() {
     initSingleDropzone('promo-dropzone', 'promo-file-input', (dataUrl) => setDropzonePreview('promo', dataUrl));
@@ -1668,10 +1879,7 @@ function initSingleDropzone(zoneId, inputId, callback) {
     if (!zone || !input) return;
 
     zone.addEventListener('click', () => input.click());
-    zone.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        zone.classList.add('dragover');
-    });
+    zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('dragover'); });
     zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
     zone.addEventListener('drop', (e) => {
         e.preventDefault();
