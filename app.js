@@ -3,7 +3,6 @@
    app.js - Realtime Sync (Supabase Realtime + Cross-Tab Sync)
    ========================================================== */
 
-// ใส่ค่า Supabase Project ของคุณตรงนี้ (หากเว้นว่าง ระบบจะทำงานแบบ Local + Cross-Tab Realtime ให้อัตโนมัติ)
 const SUPABASE_URL = 'https://ziaekbkkadjpmgmhqlyk.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_IHgy0lAvGbgnWJLaAQN6fg_Fhi-Cg_K';
 
@@ -17,6 +16,7 @@ const supabaseClient = isSupabaseConfigured
     : null;
 
 const DB_KEY = 'MUG_RCHEWA_POS_DB_V1';
+const SESSION_KEY = 'MUG_SESSION_USER_ID';
 const syncChannel = 'BroadcastChannel' in window ? new BroadcastChannel('mug_rchewa_realtime') : null;
 
 const DEFAULT_DB = {
@@ -123,7 +123,6 @@ function saveDB(eventPayload = null) {
     }
 }
 
-// ดักจับการเปลี่ยนแปลงแบบเรียลไทม์ระหว่างแท็บเบราว์เซอร์
 window.addEventListener('storage', (e) => {
     if (e.key === DB_KEY) {
         handleIncomingRealtimeSync();
@@ -145,7 +144,6 @@ function handleIncomingRealtimeSync(eventPayload = null) {
 
     const updatedUser = db.users.find(u => String(u.id) === String(currentUser.id));
     if (updatedUser) {
-        // แจ้งเตือนสมาชิกทันทีหากได้รับแต้มเพิ่มจากหน้า POS
         if (updatedUser.role === 'member' && prevUser && updatedUser.points > prevUser.points) {
             const diff = updatedUser.points - prevUser.points;
             showToast(`คุณได้รับเพิ่ม +${diff} แต้ม! (รวม ${updatedUser.points} แต้ม)`);
@@ -155,20 +153,17 @@ function handleIncomingRealtimeSync(eventPayload = null) {
 
     if (currentUser.role === 'admin') {
         initAdminDashboard(true);
-        // แจ้งเตือนแอดมินทันทีเมื่อมีลูกค้ากดแลกของรางวัล
         if (eventPayload?.type === 'NEW_REDEMPTION' && eventPayload.record) {
             triggerAdminRedeemAlert(eventPayload.record);
         }
     } else {
         initMemberDashboard(true);
-        // เปิด E-Receipt เด้งบนหน้าจอมือถือลูกค้าอัตโนมัติเมื่อแอดมินคิดเงินเสร็จ
         if (eventPayload?.type === 'NEW_ORDER' && String(eventPayload.order?.userId) === String(currentUser.id)) {
             openReceiptModal(eventPayload.order, true);
         }
     }
 }
 
-// เชื่อมต่อ Supabase Realtime ข้ามอุปกรณ์
 async function syncFromSupabase(silent = true) {
     if (!supabaseClient) return;
     try {
@@ -283,13 +278,11 @@ function startSupabaseRealtime() {
         .on('postgres_changes', { event: '*', schema: 'public' }, async (payload) => {
             await syncFromSupabase(true);
 
-            // แจ้งเตือนแอดมินทันทีเมื่อมีการ insert ในตาราง redemptions
             if (currentUser?.role === 'admin' && payload.table === 'redemptions' && payload.eventType === 'INSERT') {
                 const latest = db.redemptions[0];
                 if (latest) triggerAdminRedeemAlert(latest);
             }
 
-            // เปิด E-Receipt บนหน้าจอสมาชิกทันทีเมื่อแอดมินออกบิลให้
             if (currentUser?.role === 'member' && payload.table === 'orders' && payload.eventType === 'INSERT') {
                 if (String(payload.new?.user_id) === String(currentUser.id)) {
                     const latestOrder = db.orders.find(o => o.billNo === payload.new.bill_no);
@@ -347,16 +340,19 @@ function closeModal(modalId) {
 }
 
 // ==========================================
-// 3. ระบบเข้าสู่ระบบ / สมัครสมาชิก / ลืมรหัสผ่าน
+// 3. ระบบเข้าสู่ระบบ / สมัครสมาชิก / ลืมรหัสผ่าน (แยก Session อิสระต่อแท็บ)
 // ==========================================
 window.addEventListener('DOMContentLoaded', async () => {
     setupImageDropzones();
+    // ล้างค่า session เก่าที่เคยค้างใน localStorage ออก
+    localStorage.removeItem(SESSION_KEY);
+
     if (supabaseClient) {
         await syncFromSupabase(true);
         startSupabaseRealtime();
     }
 
-    const savedUserId = localStorage.getItem('MUG_SESSION_USER_ID');
+    const savedUserId = sessionStorage.getItem(SESSION_KEY);
     if (savedUserId) {
         const found = db.users.find(u => String(u.id) === String(savedUserId));
         if (found) loginSuccess(found, true);
@@ -385,8 +381,8 @@ async function handleLogin(event) {
         return;
     }
 
-    if (remember) localStorage.setItem('MUG_SESSION_USER_ID', String(user.id));
-    else localStorage.removeItem('MUG_SESSION_USER_ID');
+    if (remember) sessionStorage.setItem(SESSION_KEY, String(user.id));
+    else sessionStorage.removeItem(SESSION_KEY);
 
     loginSuccess(user);
 }
@@ -452,6 +448,7 @@ async function handleRegister(event) {
 
     db.users.push(newUser);
     saveDB();
+    sessionStorage.setItem(SESSION_KEY, String(newUser.id));
 
     document.getElementById('register-form').reset();
     showToast('สมัครสมาชิกสำเร็จ! รับฟรีทันที 5 แต้มโบนัส');
@@ -460,7 +457,8 @@ async function handleRegister(event) {
 
 function handleLogout() {
     currentUser = null;
-    localStorage.removeItem('MUG_SESSION_USER_ID');
+    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_KEY);
     if (promoInterval) clearInterval(promoInterval);
     document.getElementById('main-app').classList.add('hidden');
     document.getElementById('auth-view').classList.remove('hidden');
