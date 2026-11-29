@@ -92,6 +92,9 @@
         <!-- แถบนำทางด้านบน (Navbar) -->
         <header class="navbar">
             <div class="nav-brand">
+                <button type="button" id="mobile-member-menu-btn" class="mobile-menu-trigger hidden" onclick="toggleMemberDrawer(true)" title="เมนูลัดสมาชิก">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
                 <div class="nav-logo-pill"><i class="fa-solid fa-mug-hot"></i></div>
                 <span>ร้านมักอาชีวะ</span>
                 <span class="badge-role" id="nav-user-role">สมาชิก</span>
@@ -106,6 +109,40 @@
                 </button>
             </div>
         </header>
+
+        <!-- แถบเมนูลัดมุมซ้ายบนสำหรับสมาชิก -->
+        <div id="member-quick-drawer" class="quick-drawer-backdrop hidden" onclick="if(event.target===this) toggleMemberDrawer(false)">
+            <div class="quick-drawer-panel">
+                <div class="quick-drawer-header">
+                    <div>
+                        <strong id="drawer-member-name">ชื่อสมาชิก</strong>
+                        <small id="drawer-member-points">0 แต้ม</small>
+                    </div>
+                    <button type="button" class="quick-drawer-close" onclick="toggleMemberDrawer(false)">&times;</button>
+                </div>
+                <nav class="quick-drawer-nav">
+                    <button type="button" onclick="quickNavigateMemberTab('rewards', 0)">
+                        <i class="fa-solid fa-gift"></i> แลกของรางวัล
+                    </button>
+                    <button type="button" onclick="quickNavigateMemberTab('earn-history', 1)">
+                        <i class="fa-solid fa-receipt"></i> ประวัติการซื้อ & ใบเสร็จ
+                    </button>
+                    <button type="button" onclick="quickNavigateMemberTab('redeem-history', 2)">
+                        <i class="fa-solid fa-ticket"></i> ประวัติการแลกของรางวัล
+                    </button>
+                    <button type="button" onclick="toggleMemberDrawer(false); openMemberBarcodeModal();">
+                        <i class="fa-solid fa-barcode"></i> ขยายบาร์โค้ดสแกนแต้ม
+                    </button>
+                    <button type="button" onclick="toggleMemberDrawer(false); openProfileModal();">
+                        <i class="fa-solid fa-user-pen"></i> แก้ไขโปรไฟล์
+                    </button>
+                    <hr>
+                    <button type="button" class="drawer-logout-btn" onclick="toggleMemberDrawer(false); handleLogout();">
+                        <i class="fa-solid fa-right-from-bracket"></i> ออกจากระบบ
+                    </button>
+                </nav>
+            </div>
+        </div>
 
         <!-- ==========================================
              มุมมองที่ 2.1: ระบบสำหรับสมาชิก (Member View)
@@ -126,13 +163,9 @@
                         <p id="mem-card-id" class="hero-sub">เบอร์โทรศัพท์: -</p>
                         <small id="mem-tier-next-text" style="display: block; color: #FDE68A; font-size: 12.5px; margin-top: 2px;"></small>
                     </div>
-
-                    <div class="barcode-card-box" onclick="openMemberBarcodeModal()" title="คลิกเพื่อขยายบาร์โค้ดให้พนักงานสแกน">
-                        <svg id="member-barcode"></svg>
-                        <span><i class="fa-solid fa-expand"></i> แตะเพื่อขยายบาร์โค้ดสแกนสะสมแต้ม</span>
-                    </div>
                 </div>
 
+                <!-- 1. กล่องแสดงแต้มอยู่เหนือบาร์โค้ด -->
                 <div class="hero-points">
                     <div class="points-top-row">
                         <div class="points-coin-icon">
@@ -157,6 +190,12 @@
                             <div id="mem-goal-bar" class="tier-progress-fill" style="width: 0%;"></div>
                         </div>
                     </div>
+                </div>
+
+                <!-- 2. กล่องบาร์โค้ดขนาดกะทัดรัดอยู่ด้านล่าง -->
+                <div class="barcode-card-box" onclick="openMemberBarcodeModal()" title="คลิกเพื่อขยายบาร์โค้ดให้พนักงานสแกน">
+                    <svg id="member-barcode"></svg>
+                    <span><i class="fa-solid fa-expand"></i> แตะเพื่อขยายบาร์โค้ด</span>
                 </div>
             </div>
 

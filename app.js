@@ -395,6 +395,11 @@ function loginSuccess(user, silent = false) {
     document.getElementById('nav-user-name').textContent = user.fullname;
     document.getElementById('nav-user-role').textContent = user.role === 'admin' ? 'ผู้ดูแลร้าน / POS' : 'สมาชิก';
 
+    const mobileMenuBtn = document.getElementById('mobile-member-menu-btn');
+    if (mobileMenuBtn) {
+        mobileMenuBtn.classList.toggle('hidden', user.role !== 'member');
+    }
+
     if (user.role === 'admin') {
         document.getElementById('member-dashboard').classList.add('hidden');
         document.getElementById('admin-dashboard').classList.remove('hidden');
@@ -460,6 +465,9 @@ function handleLogout() {
     sessionStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(SESSION_KEY);
     if (promoInterval) clearInterval(promoInterval);
+    const mobileMenuBtn = document.getElementById('mobile-member-menu-btn');
+    if (mobileMenuBtn) mobileMenuBtn.classList.add('hidden');
+    toggleMemberDrawer(false);
     document.getElementById('main-app').classList.add('hidden');
     document.getElementById('auth-view').classList.remove('hidden');
     document.getElementById('login-form').reset();
@@ -547,11 +555,11 @@ function initMemberDashboard(isRealtimeUpdate = false) {
         try {
             JsBarcode('#member-barcode', user.phone, {
                 format: 'CODE128',
-                width: 2,
-                height: 44,
+                width: 1.5,
+                height: 30,
                 displayValue: true,
-                fontSize: 13,
-                margin: 2
+                fontSize: 11,
+                margin: 0
             });
         } catch (e) {}
     }
@@ -642,6 +650,23 @@ function switchMemberTab(tabName, btnEl) {
     if (btnEl) btnEl.classList.add('active');
     document.querySelectorAll('#member-dashboard .tab-content').forEach(c => c.classList.remove('active'));
     document.getElementById(`mem-tab-${tabName}`).classList.add('active');
+}
+
+function toggleMemberDrawer(open) {
+    const drawer = document.getElementById('member-quick-drawer');
+    if (!drawer) return;
+    if (open && currentUser) {
+        document.getElementById('drawer-member-name').textContent = currentUser.fullname;
+        document.getElementById('drawer-member-points').textContent = `แต้มสะสม: ${currentUser.points} แต้ม`;
+    }
+    drawer.classList.toggle('hidden', !open);
+}
+
+function quickNavigateMemberTab(tabName, btnIndex) {
+    toggleMemberDrawer(false);
+    const btns = document.querySelectorAll('#member-dashboard .sub-nav-btn');
+    switchMemberTab(tabName, btns[btnIndex] || null);
+    document.getElementById('member-dashboard').scrollIntoView({ behavior: 'smooth' });
 }
 
 function setRewardFilter(filter) {
