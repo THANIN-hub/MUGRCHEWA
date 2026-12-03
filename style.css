@@ -1575,7 +1575,7 @@ body {
     border: 1px solid var(--border-color);
 }
 
-.rew-preview-box img {
+#rew-preview-box img {
     width: 220px;
     height: 220px;
     max-height: 220px;
