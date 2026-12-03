@@ -763,7 +763,7 @@ function openRewardDetailModal(rewardId) {
     document.getElementById('reward-detail-modal').classList.remove('hidden');
 }
 
-async function redeemReward(rewardId) {
+function redeemReward(rewardId) {
     if (!currentUser) return showToast('กรุณาเข้าสู่ระบบก่อนทำรายการ');
 
     const reward = db.rewards.find(r => String(r.id) === String(rewardId));
@@ -771,7 +771,39 @@ async function redeemReward(rewardId) {
     if (Number(reward.stock) <= 0) return showToast('ขออภัย สิทธิ์ของรางวัลนี้หมดชั่วคราว');
     if (Number(currentUser.points) < Number(reward.points)) return showToast('แต้มสะสมของคุณไม่เพียงพอ');
 
-    if (!confirm(`ยืนยันใช้ ${reward.points} แต้ม แลก "${reward.name}" ใช่หรือไม่?`)) return;
+    const remainPoints = Number(currentUser.points) - Number(reward.points);
+    const imgUrl = reward.image || 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80';
+
+    const confirmModal = document.getElementById('redeem-confirm-modal');
+    if (!confirmModal) {
+        if (confirm(`ยืนยันใช้ ${reward.points} แต้ม แลก "${reward.name}" ใช่หรือไม่?`)) {
+            executeRedeemReward(reward.id);
+        }
+        return;
+    }
+
+    document.getElementById('confirm-rew-img').src = imgUrl;
+    document.getElementById('confirm-rew-title').textContent = reward.name;
+    document.getElementById('confirm-rew-points').textContent = `-${reward.points} แต้ม`;
+    document.getElementById('confirm-rew-remain').textContent = `${remainPoints} แต้ม`;
+
+    const submitBtn = document.getElementById('confirm-rew-submit-btn');
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = `<i class="fa-solid fa-check"></i> ยืนยันแลกเลย`;
+    submitBtn.onclick = async () => {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> กำลังดำเนินการ...`;
+        await executeRedeemReward(reward.id);
+        closeModal('redeem-confirm-modal');
+    };
+
+    confirmModal.classList.remove('hidden');
+}
+
+async function executeRedeemReward(rewardId) {
+    if (!currentUser) return;
+    const reward = db.rewards.find(r => String(r.id) === String(rewardId));
+    if (!reward || Number(reward.stock) <= 0 || Number(currentUser.points) < Number(reward.points)) return;
 
     const newPoints = Number(currentUser.points) - Number(reward.points);
     const newStock = Math.max(0, Number(reward.stock) - 1);

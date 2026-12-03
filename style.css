@@ -1575,7 +1575,7 @@ body {
     border: 1px solid var(--border-color);
 }
 
-#rew-preview-box img {
+.rew-preview-box img {
     width: 220px;
     height: 220px;
     max-height: 220px;
@@ -1813,4 +1813,19 @@ body {
 
 .quick-drawer-nav .drawer-logout-btn {
     color: var(--danger-red);
+}
+/* แอนิเมชันเด้งป็อปอัพกลางจอ */
+.modal:not(.hidden) .modal-content {
+    animation: modalPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalPopIn {
+    from {
+        opacity: 0;
+        transform: scale(0.92) translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
 }
