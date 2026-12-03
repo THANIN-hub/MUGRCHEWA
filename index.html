@@ -889,7 +889,7 @@
     <div id="reward-detail-modal" class="modal hidden" role="dialog" aria-modal="true">
         <div class="modal-content" style="max-width: 440px; padding: 0; overflow: hidden;">
             <div style="position: relative;">
-                <img id="rew-detail-img" src="" alt="รูปของรางวัล" style="width: 100%; height: 230px; object-fit: cover; display: block; background: #F1F5F9;">
+               <img id="rew-detail-img" src="" alt="รูปของรางวัล" style="width: 100%; aspect-ratio: 1 / 1; height: auto; object-fit: cover; display: block; background: #F1F5F9;">
                 <button type="button" onclick="closeModal('reward-detail-modal')" aria-label="ปิด"
                     style="position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%; border: none; background: rgba(15, 23, 42, 0.65); color: #FFFFFF; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center;">
                     &times;
@@ -1076,7 +1076,7 @@
                     <div id="promo-dropzone" class="image-dropzone">
                         <i class="fa-solid fa-cloud-arrow-up"></i>
                         <p>ลากไฟล์รูปภาพมาวางที่นี่ หรือ <strong>คลิกเพื่อเลือกไฟล์</strong></p>
-                        <small>รองรับ JPG, PNG, WEBP (ย่อขนาดอัตโนมัติ)</small>
+                        <small>รองรับ JPG, PNG, WEBP ขนาด 1024×1024 px (ปรับขนาดอัตโนมัติ)</small>
                         <input type="file" id="promo-file-input" accept="image/*" style="display: none;">
                     </div>
                     <div id="promo-preview-box" class="dropzone-preview-box" style="display: none;">
