@@ -884,34 +884,47 @@
     </div>
 
     <!-- ==========================================
-         Modal หลักฐานการแลกของรางวัล (Ticket Receipt)
+         Modal ดูรายละเอียดของรางวัล (Reward Detail Modal)
          ========================================== -->
-    <div id="ticket-modal" class="modal hidden" role="dialog" aria-modal="true">
-        <div class="modal-content" style="max-width: 400px; text-align: center; border-top: 8px solid var(--success-green);">
-            <div class="modal-header">
-                <h3><i class="fa-solid fa-circle-check" style="color: var(--success-green);"></i> หลักฐานการแลกของรางวัล</h3>
-                <button type="button" class="close-btn" onclick="closeModal('ticket-modal')" aria-label="ปิด">&times;</button>
-            </div>
-            <div style="background: #F8FAFC; border: 2px dashed #CBD5E1; border-radius: 16px; padding: 18px; margin-bottom: 14px;">
-                <img id="ticket-reward-img" src="" alt="รูปของรางวัล" style="width: 140px; height: 140px; object-fit: cover; border-radius: 14px; margin: 0 auto 12px; border: 3px solid #FFFFFF; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
-                <span style="background: #DCFCE7; color: #166534; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 99px;">
-                    แลกของรางวัลสำเร็จแล้ว
+    <div id="reward-detail-modal" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-content" style="max-width: 440px; padding: 0; overflow: hidden;">
+            <div style="position: relative;">
+                <img id="rew-detail-img" src="" alt="รูปของรางวัล" style="width: 100%; height: 230px; object-fit: cover; display: block; background: #F1F5F9;">
+                <button type="button" onclick="closeModal('reward-detail-modal')" aria-label="ปิด"
+                    style="position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%; border: none; background: rgba(15, 23, 42, 0.65); color: #FFFFFF; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+                    &times;
+                </button>
+                <span id="rew-detail-points-badge" class="reward-badge"
+                    style="position: absolute; bottom: 12px; left: 16px; margin-bottom: 0; font-size: 13.5px; padding: 5px 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                    <i class="fa-solid fa-star"></i> ใช้ 0 แต้ม
                 </span>
-                <h4 id="ticket-reward-name" style="font-size: 20px; color: var(--primary-blue); margin: 10px 0 4px;">ชื่อของรางวัล</h4>
-                <p id="ticket-points-spent" style="font-size: 14px; font-weight: 600; color: #D97706; margin-bottom: 12px;">ใช้ไป 0 แต้ม</p>
-                <div style="border-top: 1px dashed #CBD5E1; padding-top: 10px; font-size: 13px; color: var(--text-dark);">
-                    <div id="ticket-code" style="font-weight: 700; color: var(--primary-blue); margin-bottom: 2px;">รหัสอ้างอิง: #0000</div>
-                    <div id="ticket-member-info" style="color: var(--text-muted); margin-bottom: 2px;">ผู้แลก: -</div>
-                    <div id="ticket-date" style="font-size: 12px; color: var(--text-muted);">วัน-เวลาที่แลก: -</div>
+            </div>
+
+            <div style="padding: 20px 22px 22px;">
+                <h3 id="rew-detail-title" style="font-size: 20px; font-weight: 700; color: var(--primary-blue); margin-bottom: 8px;">ชื่อของรางวัล</h3>
+                <p id="rew-detail-desc" style="font-size: 14px; color: var(--text-dark); line-height: 1.65; margin-bottom: 16px; white-space: pre-line;">รายละเอียดของรางวัล</p>
+
+                <div style="background: #F8FAFC; border: 1px solid var(--border-color); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px;">
+                    <div style="display: flex; justify-content: space-between;">
+                        <span style="color: var(--text-muted);">จำนวนสิทธิ์คงเหลือ:</span>
+                        <strong id="rew-detail-stock" style="color: var(--text-dark);">0 สิทธิ์</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <span style="color: var(--text-muted);">แต้มสะสมของคุณปัจจุบัน:</span>
+                        <strong id="rew-detail-user-points" style="color: var(--primary-blue);">0 แต้ม</strong>
+                    </div>
+                    <div id="rew-detail-status-note" style="font-size: 12.5px; margin-top: 2px;"></div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px;">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('reward-detail-modal')">ปิดหน้าต่าง</button>
+                    <button type="button" id="rew-detail-redeem-btn" class="btn btn-primary">
+                        <i class="fa-solid fa-gift"></i> แลกของรางวัลนี้
+                    </button>
                 </div>
             </div>
-            <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px;">
-                กรุณาแสดงหน้าจอหลักฐานนี้ให้พนักงานหน้าร้านเพื่อรับของรางวัล
-            </p>
-            <button type="button" class="btn btn-primary btn-block" onclick="closeModal('ticket-modal')">ตกลง / ปิดหน้าต่าง</button>
         </div>
     </div>
-
     <!-- ==========================================
          Modal ขยายบาร์โค้ดรหัสสมาชิก (Barcode Zoom)
          ========================================== -->

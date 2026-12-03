@@ -1247,6 +1247,48 @@ body {
     transform: translateY(-2px);
     box-shadow: var(--shadow-md);
 }
+/* ==========================================
+   การ์ดของรางวัลแบบคลิกดูรายละเอียดได้
+   ========================================== */
+.reward-card.clickable {
+    cursor: pointer;
+}
+
+.reward-card.clickable .reward-img-wrap {
+    position: relative;
+    overflow: hidden;
+}
+
+.reward-card.clickable .reward-img {
+    transition: transform 0.25s ease;
+}
+
+.reward-card.clickable:hover .reward-img {
+    transform: scale(1.04);
+}
+
+.reward-detail-hint {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #FFFFFF;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: 99px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    backdrop-filter: blur(2px);
+}
+
+.reward-desc-clamp {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
 
 .reward-img {
     width: 100%;

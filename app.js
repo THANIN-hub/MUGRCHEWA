@@ -690,21 +690,25 @@ function renderMemberRewards() {
 
     grid.innerHTML = list.map(r => {
         const canRedeem = currentUser.points >= r.points && r.stock > 0;
+        const imgUrl = r.image || 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80';
         return `
-            <div class="reward-card">
-                <img class="reward-img" src="${r.image || 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80'}" alt="${r.name}">
+            <div class="reward-card clickable" onclick="openRewardDetailModal('${r.id}')">
+                <div class="reward-img-wrap">
+                    <img class="reward-img" src="${imgUrl}" alt="${r.name}">
+                    <span class="reward-detail-hint"><i class="fa-solid fa-magnifying-glass-plus"></i> ดูรายละเอียด</span>
+                </div>
                 <div class="reward-body">
                     <div>
                         <span class="reward-badge"><i class="fa-solid fa-star"></i> ใช้ ${r.points} แต้ม</span>
                         <h4 class="reward-title">${r.name}</h4>
-                        <p class="reward-desc">${r.desc}</p>
+                        <p class="reward-desc reward-desc-clamp">${r.desc || 'ไม่มีรายละเอียดเพิ่มเติม'}</p>
                     </div>
                     <div class="reward-footer">
                         <small class="text-muted">คงเหลือ ${r.stock} สิทธิ์</small>
                         <button type="button" class="btn ${canRedeem ? 'btn-primary' : 'btn-outline'}" 
                             style="padding: 6px 14px; font-size: 13px;"
                             ${canRedeem ? '' : 'disabled'}
-                            onclick="redeemReward('${r.id}')">
+                            onclick="event.stopPropagation(); redeemReward('${r.id}')">
                             ${r.stock <= 0 ? 'สิทธิ์เต็มแล้ว' : (canRedeem ? 'แลกของรางวัล' : 'แต้มไม่พอ')}
                         </button>
                     </div>
@@ -714,47 +718,49 @@ function renderMemberRewards() {
     }).join('');
 }
 
-async function redeemReward(rewardId) {
+function openRewardDetailModal(rewardId) {
     const reward = db.rewards.find(r => String(r.id) === String(rewardId));
-    const user = db.users.find(u => String(u.id) === String(currentUser.id));
-    if (!reward || !user) return;
+    if (!reward || !currentUser) return;
 
-    if (reward.stock <= 0) return showToast('ขออภัย ของรางวัลนี้หมดชั่วคราว');
-    if (user.points < reward.points) return showToast('แต้มสะสมของคุณไม่เพียงพอ');
-    if (!confirm(`ยืนยันใช้ ${reward.points} แต้ม เพื่อแลก "${reward.name}" ใช่หรือไม่?`)) return;
+    const imgUrl = reward.image || 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80';
+    const canRedeem = currentUser.points >= reward.points && reward.stock > 0;
 
-    user.points -= reward.points;
-    reward.stock -= 1;
+    document.getElementById('rew-detail-img').src = imgUrl;
+    document.getElementById('rew-detail-points-badge').innerHTML = `<i class="fa-solid fa-star"></i> ใช้ ${reward.points} แต้ม`;
+    document.getElementById('rew-detail-title').textContent = reward.name;
+    document.getElementById('rew-detail-desc').textContent = reward.desc || 'ไม่มีรายละเอียดเงื่อนไขเพิ่มเติม';
+    document.getElementById('rew-detail-stock').textContent = `${reward.stock} สิทธิ์`;
+    document.getElementById('rew-detail-user-points').textContent = `${currentUser.points} แต้ม`;
 
-    let record = {
-        id: 'RED-' + Math.floor(1000 + Math.random() * 9000),
-        userId: user.id,
-        memberName: user.fullname,
-        memberPhone: user.phone,
-        rewardId: reward.id,
-        rewardName: reward.name,
-        rewardImage: reward.image,
-        pointsSpent: reward.points,
-        status: 'แลกสำเร็จ',
-        createdAt: new Date().toISOString()
-    };
+    const statusNote = document.getElementById('rew-detail-status-note');
+    const redeemBtn = document.getElementById('rew-detail-redeem-btn');
 
-    if (supabaseClient) {
-        await supabaseClient.from('users').update({ points: user.points }).eq('id', user.id);
-        await supabaseClient.from('rewards').update({ stock: reward.stock }).eq('id', reward.id);
-        const { data } = await supabaseClient
-            .from('redemptions')
-            .insert([{ user_id: user.id, reward_id: reward.id, points_spent: reward.points, status: 'approved' }])
-            .select()
-            .single();
-        if (data) record.id = 'RED-' + data.id;
+    if (reward.stock <= 0) {
+        statusNote.innerHTML = `<span style="color: var(--danger-red); font-weight: 600;"><i class="fa-solid fa-circle-xmark"></i> ขออภัย สิทธิ์ของรางวัลนี้หมดชั่วคราว</span>`;
+        redeemBtn.disabled = true;
+        redeemBtn.className = 'btn btn-outline';
+        redeemBtn.innerHTML = 'สิทธิ์เต็มแล้ว';
+        redeemBtn.onclick = null;
+    } else if (!canRedeem) {
+        const missing = reward.points - currentUser.points;
+        statusNote.innerHTML = `<span style="color: #D97706; font-weight: 600;"><i class="fa-solid fa-circle-info"></i> คุณขาดอีก ${missing} แต้ม เพื่อแลกของรางวัลนี้</span>`;
+        redeemBtn.disabled = true;
+        redeemBtn.className = 'btn btn-outline';
+        redeemBtn.innerHTML = 'แต้มสะสมไม่พอ';
+        redeemBtn.onclick = null;
+    } else {
+        const remainAfter = currentUser.points - reward.points;
+        statusNote.innerHTML = `<span style="color: var(--success-green); font-weight: 600;"><i class="fa-solid fa-circle-check"></i> พร้อมแลกทันที (หลังแลกจะเหลือ ${remainAfter} แต้ม)</span>`;
+        redeemBtn.disabled = false;
+        redeemBtn.className = 'btn btn-primary';
+        redeemBtn.innerHTML = `<i class="fa-solid fa-gift"></i> แลกของรางวัล (${reward.points} แต้ม)`;
+        redeemBtn.onclick = () => {
+            closeModal('reward-detail-modal');
+            redeemReward(reward.id);
+        };
     }
 
-    db.redemptions.unshift(record);
-    saveDB({ type: 'NEW_REDEMPTION', record });
-    initMemberDashboard(true);
-    openTicketModal(record);
-    showToast(`แลก "${reward.name}" สำเร็จ!`);
+    document.getElementById('reward-detail-modal').classList.remove('hidden');
 }
 
 function openTicketModal(record) {
