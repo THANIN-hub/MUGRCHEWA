@@ -344,14 +344,13 @@ function closeModal(modalId) {
 // ==========================================
 window.addEventListener('DOMContentLoaded', async () => {
     setupImageDropzones();
-    localStorage.removeItem(SESSION_KEY);
 
     if (supabaseClient) {
         await syncFromSupabase(true);
         startSupabaseRealtime();
     }
 
-    const savedUserId = sessionStorage.getItem(SESSION_KEY);
+    const savedUserId = localStorage.getItem(SESSION_KEY);
     if (savedUserId) {
         const found = db.users.find(u => String(u.id) === String(savedUserId));
         if (found) loginSuccess(found, true);
@@ -380,8 +379,13 @@ async function handleLogin(event) {
         return;
     }
 
-    if (remember) sessionStorage.setItem(SESSION_KEY, String(user.id));
-    else sessionStorage.removeItem(SESSION_KEY);
+    if (remember) {
+        localStorage.setItem(SESSION_KEY, String(user.id));
+        sessionStorage.removeItem(SESSION_KEY);
+    } else {
+        sessionStorage.setItem(SESSION_KEY, String(user.id));
+        localStorage.removeItem(SESSION_KEY);
+    }
 
     loginSuccess(user);
 }
@@ -453,7 +457,7 @@ async function handleRegister(event) {
 
     db.users.push(newUser);
     saveDB();
-    sessionStorage.setItem(SESSION_KEY, String(newUser.id));
+    localStorage.setItem(SESSION_KEY, String(newUser.id));
 
     document.getElementById('register-form').reset();
     showToast('สมัครสมาชิกสำเร็จ! รับฟรีทันที 5 แต้มโบนัส');
