@@ -889,22 +889,30 @@ function openTicketModal(record) {
 
 function renderMemberEarnHistory() {
     const tbody = document.getElementById('mem-earn-tbody');
-    const myOrders = db.orders.filter(o => String(o.userId) === String(currentUser.id));
+    if (!tbody || !currentUser) return;
+
+    const myOrders = db.orders.filter(o =>
+        (o.userId && String(o.userId) === String(currentUser.id)) ||
+        (o.customerPhone && String(o.customerPhone).trim() === String(currentUser.phone).trim())
+    );
+
     if (myOrders.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">ยังไม่มีประวัติการซื้อสินค้า</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 20px; color:var(--text-muted);">ยังไม่มีประวัติการซื้อสินค้า</td></tr>`;
         return;
     }
 
     tbody.innerHTML = myOrders.map(o => {
-        const itemsSummary = o.items.map(i => `${i.name} x${i.qty}`).join(', ');
+        const itemsSummary = Array.isArray(o.items) && o.items.length > 0
+            ? o.items.map(i => `${i.name} x${i.qty}`).join(', ')
+            : 'รายการสั่งซื้อหน้าร้าน';
         return `
             <tr>
-                <td><strong>#${o.billNo}</strong></td>
-                <td>${formatDateTime(o.createdAt)}</td>
-                <td>${itemsSummary} ${o.note ? `<br><small class="text-muted">หมายเหตุ: ${o.note}</small>` : ''}</td>
-                <td>${o.totalAmount.toLocaleString()} ฿</td>
-                <td><strong style="color: var(--success-green);">+${o.pointsEarned} แต้ม</strong></td>
-                <td>
+                <td data-label="เลขที่บิล"><strong>#${o.billNo}</strong></td>
+                <td data-label="วัน-เวลา">${formatDateTime(o.createdAt)}</td>
+                <td data-label="รายการที่สั่ง">${itemsSummary} ${o.note ? `<br><small class="text-muted">หมายเหตุ: ${o.note}</small>` : ''}</td>
+                <td data-label="ยอดซื้อ">${Number(o.totalAmount || 0).toLocaleString()} ฿</td>
+                <td data-label="แต้มที่ได้รับ"><strong style="color: var(--success-green);">+${o.pointsEarned || 0} แต้ม</strong></td>
+                <td data-label="ใบเสร็จ">
                     <button type="button" class="btn btn-outline-sm" onclick="openReceiptByBill('${o.billNo}')">
                         <i class="fa-solid fa-receipt"></i> ดูใบเสร็จ
                     </button>
@@ -2116,5 +2124,15 @@ async function registerPushNotification(user) {
 
     } catch (err) {
         console.error('Push registration error:', err);
+    }
+}
+async function switchMemberTab(tabName, btnEl) {
+    document.querySelectorAll('#member-dashboard .sub-nav-btn').forEach(b => b.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+    document.querySelectorAll('#member-dashboard .tab-content').forEach(c => c.classList.remove('active'));
+    document.getElementById(`mem-tab-${tabName}`).classList.add('active');
+
+    if ((tabName === 'earn-history' || tabName === 'redeem-history') && supabaseClient) {
+        await syncFromSupabase(true);
     }
 }

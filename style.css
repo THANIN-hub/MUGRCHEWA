@@ -1829,3 +1829,61 @@ body {
         transform: scale(1) translateY(0);
     }
 }
+/* ==========================================
+   16. ปรับตารางประวัติบนมือถือให้แสดงเป็นการ์ดอ่านง่าย
+   ========================================== */
+@media (max-width: 680px) {
+    #mem-tab-earn-history .data-table thead {
+        display: none;
+    }
+
+    #mem-tab-earn-history .data-table,
+    #mem-tab-earn-history .data-table tbody,
+    #mem-tab-earn-history .data-table tr,
+    #mem-tab-earn-history .data-table td {
+        display: block;
+        width: 100%;
+    }
+
+    #mem-tab-earn-history .data-table tr {
+        background: #F8FAFC;
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 12px;
+    }
+
+    #mem-tab-earn-history .data-table td {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 6px 0;
+        border-bottom: 1px dashed #E2E8F0;
+        text-align: right;
+        font-size: 13.5px;
+    }
+
+    #mem-tab-earn-history .data-table td:last-child {
+        border-bottom: none;
+        padding-top: 10px;
+        justify-content: flex-end;
+    }
+
+    #mem-tab-earn-history .data-table td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: var(--text-muted);
+        text-align: left;
+        flex-shrink: 0;
+    }
+
+    #mem-tab-earn-history .data-table td[colspan]::before {
+        display: none;
+    }
+
+    #mem-tab-earn-history .data-table td[colspan] {
+        justify-content: center;
+        text-align: center;
+    }
+}
