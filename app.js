@@ -410,9 +410,9 @@ function loginSuccess(user, silent = false) {
         initMemberDashboard();
     }
 
+    registerPushNotification(user);
     if (!silent) showToast(`ยินดีต้อนรับคุณ ${user.fullname}`);
 }
-
 async function handleRegister(event) {
     event.preventDefault();
     const fullname = document.getElementById('reg-fullname').value.trim();
@@ -1953,5 +1953,58 @@ function setDropzonePreview(prefix, dataUrl) {
     } else {
         previewImg.src = '';
         previewBox.style.display = 'none';
+    }
+}
+// ==========================================
+// 7. ระบบแจ้งเตือน Web Push Notification (PWA)
+// ==========================================
+const VAPID_PUBLIC_KEY = 'BORLnPtCGnDj-EcJcXSSdJEnqWGF9I2ZH9vFT7GOKzEqDwQ_2S5nqsAjYe2NT8XnWeJCWTeihp8se18E0PcEV5A';
+
+function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+}
+
+async function registerPushNotification(user) {
+    // ตรวจสอบว่าเบราว์เซอร์รองรับ Service Worker และ Push หรือไม่
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !supabaseClient) return;
+    if (!VAPID_PUBLIC_KEY) return;
+
+    try {
+        // 1. ลงทะเบียนไฟล์ sw.js
+        const registration = await navigator.serviceWorker.register('./sw.js');
+        await navigator.serviceWorker.ready;
+
+        // 2. ขออนุญาตแสดงการแจ้งเตือนจากผู้ใช้
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') return;
+
+        // 3. สร้าง Push Subscription (Token ประจำเครื่อง)
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+            subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+            });
+        }
+
+        // 4. บันทึก Token ลงตาราง push_subscriptions ใน Supabase
+        const subJson = subscription.toJSON();
+        await supabaseClient.from('push_subscriptions').upsert({
+            user_id: String(user.id),
+            role: user.role,
+            endpoint: subJson.endpoint,
+            p256dh: subJson.keys.p256dh,
+            auth: subJson.keys.auth
+        }, { onConflict: 'endpoint' });
+
+    } catch (err) {
+        console.error('Push registration error:', err);
     }
 }
