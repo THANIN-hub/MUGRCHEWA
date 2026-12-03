@@ -1079,7 +1079,7 @@
                     <div id="promo-dropzone" class="image-dropzone">
                         <i class="fa-solid fa-cloud-arrow-up"></i>
                         <p>ลากไฟล์รูปภาพมาวางที่นี่ หรือ <strong>คลิกเพื่อเลือกไฟล์</strong></p>
-                        <small>รองรับ JPG, PNG, WEBP ขนาด 1024×1024 px (ปรับขนาดอัตโนมัติ)</small>
+                       <small>รองรับ JPG, PNG, WEBP ขนาด 1024×1024 px (ปรับขนาดอัตโนมัติ)</small>
                         <input type="file" id="promo-file-input" accept="image/*" style="display: none;">
                     </div>
                     <div id="promo-preview-box" class="dropzone-preview-box" style="display: none;">
@@ -1186,7 +1186,32 @@
             </form>
         </div>
     </div>
-
+<!-- ==========================================
+         Modal แสดงตั๋วหลักฐานการแลกของรางวัล (Ticket Modal)
+         ========================================== -->
+    <div id="ticket-modal" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-content" style="max-width: 400px; text-align: center; border-top: 8px solid var(--success-green);">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-ticket" style="color: var(--success-green);"></i> หลักฐานการแลกของรางวัล</h3>
+                <button type="button" class="close-btn" onclick="closeModal('ticket-modal')" aria-label="ปิด">&times;</button>
+            </div>
+            <div style="background: #F0FDF4; border: 2px dashed #86EFAC; border-radius: 16px; padding: 18px; margin-bottom: 14px;">
+                <img id="ticket-reward-img" src="" alt="รูปของรางวัล" style="width: 150px; height: 150px; object-fit: cover; border-radius: 14px; margin: 0 auto 12px; border: 3px solid #FFFFFF; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+                <span class="status-pill status-approved" style="margin-bottom: 8px;">แลกของรางวัลสำเร็จ</span>
+                <h4 id="ticket-reward-name" style="font-size: 20px; color: var(--primary-blue); margin: 6px 0 4px;">ชื่อของรางวัล</h4>
+                <p id="ticket-points-spent" style="font-size: 14px; font-weight: 700; color: #D97706; margin-bottom: 12px;">ใช้ไป 0 แต้ม</p>
+                <div style="border-top: 1px dashed #86EFAC; padding-top: 10px; font-size: 13.5px; color: var(--text-dark); text-align: left; display: flex; flex-direction: column; gap: 4px;">
+                    <div id="ticket-code" style="font-weight: 700; color: var(--primary-blue);">รหัสอ้างอิง: #RED-0000</div>
+                    <div id="ticket-member-info">ผู้แลก: -</div>
+                    <div id="ticket-date">วัน-เวลาที่แลก: -</div>
+                </div>
+            </div>
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px;">
+                กรุณาแสดงหน้าจอนี้ให้พนักงานหน้าร้านเพื่อรับของรางวัล
+            </p>
+            <button type="button" class="btn btn-primary btn-block" onclick="closeModal('ticket-modal')">ปิดหน้าต่าง</button>
+        </div>
+    </div>
     <!-- Custom JavaScript -->
     <script src="app.js"></script>
 </body>

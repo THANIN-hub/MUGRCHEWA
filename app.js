@@ -344,7 +344,6 @@ function closeModal(modalId) {
 // ==========================================
 window.addEventListener('DOMContentLoaded', async () => {
     setupImageDropzones();
-    // ล้างค่า session เก่าที่เคยค้างใน localStorage ออก
     localStorage.removeItem(SESSION_KEY);
 
     if (supabaseClient) {
@@ -413,6 +412,7 @@ function loginSuccess(user, silent = false) {
     registerPushNotification(user);
     if (!silent) showToast(`ยินดีต้อนรับคุณ ${user.fullname}`);
 }
+
 async function handleRegister(event) {
     event.preventDefault();
     const fullname = document.getElementById('reg-fullname').value.trim();
@@ -763,14 +763,96 @@ function openRewardDetailModal(rewardId) {
     document.getElementById('reward-detail-modal').classList.remove('hidden');
 }
 
+async function redeemReward(rewardId) {
+    if (!currentUser) return showToast('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+
+    const reward = db.rewards.find(r => String(r.id) === String(rewardId));
+    if (!reward) return showToast('ไม่พบข้อมูลของรางวัล');
+    if (Number(reward.stock) <= 0) return showToast('ขออภัย สิทธิ์ของรางวัลนี้หมดชั่วคราว');
+    if (Number(currentUser.points) < Number(reward.points)) return showToast('แต้มสะสมของคุณไม่เพียงพอ');
+
+    if (!confirm(`ยืนยันใช้ ${reward.points} แต้ม แลก "${reward.name}" ใช่หรือไม่?`)) return;
+
+    const newPoints = Number(currentUser.points) - Number(reward.points);
+    const newStock = Math.max(0, Number(reward.stock) - 1);
+    const nowStr = new Date().toISOString();
+    let newRedeemId = 'RED-' + Date.now();
+    let rawId = null;
+
+    const isNumericUserId = /^\d+$/.test(String(currentUser.id));
+    const isNumericRewardId = /^\d+$/.test(String(reward.id));
+
+    try {
+        if (supabaseClient && isNumericUserId && isNumericRewardId) {
+            const { data: redData, error: redErr } = await supabaseClient
+                .from('redemptions')
+                .insert([{
+                    user_id: Number(currentUser.id),
+                    reward_id: Number(reward.id),
+                    points_spent: Number(reward.points),
+                    status: 'approved'
+                }])
+                .select()
+                .single();
+            if (redErr) throw new Error('บันทึกการแลกไม่สำเร็จ: ' + redErr.message);
+            if (redData) {
+                rawId = redData.id;
+                newRedeemId = 'RED-' + redData.id;
+            }
+
+            const { error: userErr } = await supabaseClient
+                .from('users')
+                .update({ points: newPoints })
+                .eq('id', Number(currentUser.id));
+            if (userErr) throw new Error('หักแต้มสะสมไม่สำเร็จ: ' + userErr.message);
+
+            const { error: rewErr } = await supabaseClient
+                .from('rewards')
+                .update({ stock: newStock })
+                .eq('id', Number(reward.id));
+            if (rewErr) throw new Error('อัปเดตสิทธิ์คงเหลือไม่สำเร็จ: ' + rewErr.message);
+        }
+
+        currentUser.points = newPoints;
+        const userInDb = db.users.find(u => String(u.id) === String(currentUser.id));
+        if (userInDb) userInDb.points = newPoints;
+        reward.stock = newStock;
+
+        const record = {
+            id: newRedeemId,
+            rawId,
+            userId: String(currentUser.id),
+            memberName: currentUser.fullname,
+            memberPhone: currentUser.phone,
+            rewardId: String(reward.id),
+            rewardName: reward.name,
+            rewardImage: reward.image || '',
+            pointsSpent: Number(reward.points),
+            status: 'แลกสำเร็จ',
+            createdAt: nowStr
+        };
+
+        db.redemptions.unshift(record);
+        saveDB({ type: 'NEW_REDEMPTION', record });
+        initMemberDashboard(true);
+        openTicketModal(record);
+        showToast(`แลก "${reward.name}" สำเร็จ! แสดงหลักฐานนี้ให้พนักงานหน้าร้าน`);
+    } catch (err) {
+        console.error('Redeem error:', err);
+        showToast(err.message || 'เกิดข้อผิดพลาดในการแลกของรางวัล');
+    }
+}
+
 function openTicketModal(record) {
+    const modal = document.getElementById('ticket-modal');
+    if (!modal) return;
     document.getElementById('ticket-reward-img').src = record.rewardImage || 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80';
     document.getElementById('ticket-reward-name').textContent = record.rewardName;
     document.getElementById('ticket-points-spent').textContent = `ใช้ไป ${record.pointsSpent} แต้ม`;
     document.getElementById('ticket-code').textContent = `รหัสอ้างอิง: #${record.id}`;
     document.getElementById('ticket-member-info').textContent = `ผู้แลก: ${record.memberName} (${record.memberPhone})`;
     document.getElementById('ticket-date').textContent = `วัน-เวลาที่แลก: ${formatDateTime(record.createdAt)}`;
-    document.getElementById('ticket-modal').classList.remove('hidden');
+    modal.classList.remove('hidden');
 }
 
 function renderMemberEarnHistory() {
@@ -1675,10 +1757,10 @@ async function savePromotion(event) {
             const { data } = await supabaseClient.from('promotions').insert([{ badge, title, description: desc, image, is_active: active === 1 }]).select().single();
             if (data) newId = String(data.id);
         }
-        db.promotions.push({ id: newId, badge, title, desc, image, active });
+        db.promotions.unshift({ id: newId, badge, title, desc, image, active });
     }
 
-    saveDB();
+    saveDB({ type: 'PROMOS_UPDATED' });
     closeModal('promo-modal');
     renderAdminPromotions();
     showToast('บันทึกแบนเนอร์โปรโมชั่นเรียบร้อยแล้ว');
@@ -1688,7 +1770,7 @@ async function deletePromotion(promoId) {
     if (!confirm('ยืนยันลบแบนเนอร์โปรโมชั่นนี้?')) return;
     db.promotions = db.promotions.filter(p => String(p.id) !== String(promoId));
     if (supabaseClient) await supabaseClient.from('promotions').delete().eq('id', promoId);
-    saveDB();
+    saveDB({ type: 'PROMOS_UPDATED' });
     renderAdminPromotions();
     showToast('ลบโปรโมชั่นเรียบร้อยแล้ว');
 }
@@ -1955,6 +2037,7 @@ function setDropzonePreview(prefix, dataUrl) {
         previewBox.style.display = 'none';
     }
 }
+
 // ==========================================
 // 7. ระบบแจ้งเตือน Web Push Notification (PWA)
 // ==========================================
@@ -1972,20 +2055,16 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 async function registerPushNotification(user) {
-    // ตรวจสอบว่าเบราว์เซอร์รองรับ Service Worker และ Push หรือไม่
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !supabaseClient) return;
     if (!VAPID_PUBLIC_KEY) return;
 
     try {
-        // 1. ลงทะเบียนไฟล์ sw.js
         const registration = await navigator.serviceWorker.register('./sw.js');
         await navigator.serviceWorker.ready;
 
-        // 2. ขออนุญาตแสดงการแจ้งเตือนจากผู้ใช้
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') return;
 
-        // 3. สร้าง Push Subscription (Token ประจำเครื่อง)
         let subscription = await registration.pushManager.getSubscription();
         if (!subscription) {
             subscription = await registration.pushManager.subscribe({
@@ -1994,7 +2073,6 @@ async function registerPushNotification(user) {
             });
         }
 
-        // 4. บันทึก Token ลงตาราง push_subscriptions ใน Supabase
         const subJson = subscription.toJSON();
         await supabaseClient.from('push_subscriptions').upsert({
             user_id: String(user.id),
