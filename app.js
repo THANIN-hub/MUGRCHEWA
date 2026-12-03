@@ -564,7 +564,7 @@ function initMemberDashboard(isRealtimeUpdate = false) {
         } catch (e) {}
     }
 
-    if (!isRealtimeUpdate) renderMemberPromos();
+    renderMemberPromos();
     renderMemberRewards();
     renderMemberEarnHistory();
     renderMemberRedeemHistory();
