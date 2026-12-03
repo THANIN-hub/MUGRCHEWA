@@ -350,7 +350,6 @@ window.addEventListener('DOMContentLoaded', async () => {
         startSupabaseRealtime();
     }
 
-    // ให้แท็บปัจจุบันยึดยูสเซอร์ของแท็บตัวเองก่อน ถ้าเป็นแท็บเปิดใหม่ค่อยดึงจากที่จำไว้
     const tabUserId = sessionStorage.getItem(SESSION_KEY);
     const rememberedUserId = localStorage.getItem(SESSION_KEY);
     const targetUserId = tabUserId || rememberedUserId;
@@ -363,6 +362,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         }
     }
 });
+
 function switchAuthTab(tab) {
     document.querySelectorAll('.auth-tabs .tab-btn').forEach((btn, idx) => {
         btn.classList.toggle('active', (tab === 'login' && idx === 0) || (tab === 'register' && idx === 1));
@@ -384,13 +384,14 @@ async function handleLogin(event) {
         showToast('เบอร์โทรศัพท์หรือรหัสผ่านไม่ถูกต้อง');
         return;
     }
-// ล็อกยูสเซอร์ประจำแท็บนี้ไว้เสมอ (รีเฟรชแท็บนี้จะไม่เปลี่ยนตามแท็บอื่น)
+
     sessionStorage.setItem(SESSION_KEY, String(user.id));
 
     if (remember) localStorage.setItem(SESSION_KEY, String(user.id));
     else localStorage.removeItem(SESSION_KEY);
 
     loginSuccess(user);
+}
 
 function loginSuccess(user, silent = false) {
     currentUser = user;
@@ -457,7 +458,7 @@ async function handleRegister(event) {
         newUser.id = String(data.id);
     }
 
- db.users.push(newUser);
+    db.users.push(newUser);
     saveDB();
     sessionStorage.setItem(SESSION_KEY, String(newUser.id));
     localStorage.setItem(SESSION_KEY, String(newUser.id));
@@ -465,6 +466,7 @@ async function handleRegister(event) {
     document.getElementById('register-form').reset();
     showToast('สมัครสมาชิกสำเร็จ! รับฟรีทันที 5 แต้มโบนัส');
     loginSuccess(newUser, true);
+}
 
 function handleLogout() {
     const logoutUserId = currentUser ? String(currentUser.id) : null;
@@ -654,11 +656,15 @@ function updatePromoSliderUI() {
     });
 }
 
-function switchMemberTab(tabName, btnEl) {
+async function switchMemberTab(tabName, btnEl) {
     document.querySelectorAll('#member-dashboard .sub-nav-btn').forEach(b => b.classList.remove('active'));
     if (btnEl) btnEl.classList.add('active');
     document.querySelectorAll('#member-dashboard .tab-content').forEach(c => c.classList.remove('active'));
     document.getElementById(`mem-tab-${tabName}`).classList.add('active');
+
+    if ((tabName === 'earn-history' || tabName === 'redeem-history') && supabaseClient) {
+        await syncFromSupabase(true);
+    }
 }
 
 function toggleMemberDrawer(open) {
@@ -2133,15 +2139,5 @@ async function registerPushNotification(user) {
 
     } catch (err) {
         console.error('Push registration error:', err);
-    }
-}
-async function switchMemberTab(tabName, btnEl) {
-    document.querySelectorAll('#member-dashboard .sub-nav-btn').forEach(b => b.classList.remove('active'));
-    if (btnEl) btnEl.classList.add('active');
-    document.querySelectorAll('#member-dashboard .tab-content').forEach(c => c.classList.remove('active'));
-    document.getElementById(`mem-tab-${tabName}`).classList.add('active');
-
-    if ((tabName === 'earn-history' || tabName === 'redeem-history') && supabaseClient) {
-        await syncFromSupabase(true);
     }
 }
