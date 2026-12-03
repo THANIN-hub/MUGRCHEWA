@@ -350,13 +350,19 @@ window.addEventListener('DOMContentLoaded', async () => {
         startSupabaseRealtime();
     }
 
-    const savedUserId = localStorage.getItem(SESSION_KEY);
-    if (savedUserId) {
-        const found = db.users.find(u => String(u.id) === String(savedUserId));
-        if (found) loginSuccess(found, true);
+    // ให้แท็บปัจจุบันยึดยูสเซอร์ของแท็บตัวเองก่อน ถ้าเป็นแท็บเปิดใหม่ค่อยดึงจากที่จำไว้
+    const tabUserId = sessionStorage.getItem(SESSION_KEY);
+    const rememberedUserId = localStorage.getItem(SESSION_KEY);
+    const targetUserId = tabUserId || rememberedUserId;
+
+    if (targetUserId) {
+        const found = db.users.find(u => String(u.id) === String(targetUserId));
+        if (found) {
+            if (!tabUserId) sessionStorage.setItem(SESSION_KEY, String(found.id));
+            loginSuccess(found, true);
+        }
     }
 });
-
 function switchAuthTab(tab) {
     document.querySelectorAll('.auth-tabs .tab-btn').forEach((btn, idx) => {
         btn.classList.toggle('active', (tab === 'login' && idx === 0) || (tab === 'register' && idx === 1));
@@ -378,17 +384,13 @@ async function handleLogin(event) {
         showToast('เบอร์โทรศัพท์หรือรหัสผ่านไม่ถูกต้อง');
         return;
     }
+// ล็อกยูสเซอร์ประจำแท็บนี้ไว้เสมอ (รีเฟรชแท็บนี้จะไม่เปลี่ยนตามแท็บอื่น)
+    sessionStorage.setItem(SESSION_KEY, String(user.id));
 
-    if (remember) {
-        localStorage.setItem(SESSION_KEY, String(user.id));
-        sessionStorage.removeItem(SESSION_KEY);
-    } else {
-        sessionStorage.setItem(SESSION_KEY, String(user.id));
-        localStorage.removeItem(SESSION_KEY);
-    }
+    if (remember) localStorage.setItem(SESSION_KEY, String(user.id));
+    else localStorage.removeItem(SESSION_KEY);
 
     loginSuccess(user);
-}
 
 function loginSuccess(user, silent = false) {
     currentUser = user;
@@ -455,19 +457,22 @@ async function handleRegister(event) {
         newUser.id = String(data.id);
     }
 
-    db.users.push(newUser);
+ db.users.push(newUser);
     saveDB();
+    sessionStorage.setItem(SESSION_KEY, String(newUser.id));
     localStorage.setItem(SESSION_KEY, String(newUser.id));
 
     document.getElementById('register-form').reset();
     showToast('สมัครสมาชิกสำเร็จ! รับฟรีทันที 5 แต้มโบนัส');
     loginSuccess(newUser, true);
-}
 
 function handleLogout() {
+    const logoutUserId = currentUser ? String(currentUser.id) : null;
     currentUser = null;
     sessionStorage.removeItem(SESSION_KEY);
-    localStorage.removeItem(SESSION_KEY);
+    if (!logoutUserId || localStorage.getItem(SESSION_KEY) === logoutUserId) {
+        localStorage.removeItem(SESSION_KEY);
+    }
     if (promoInterval) clearInterval(promoInterval);
     const mobileMenuBtn = document.getElementById('mobile-member-menu-btn');
     if (mobileMenuBtn) mobileMenuBtn.classList.add('hidden');
