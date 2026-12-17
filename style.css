@@ -711,28 +711,52 @@ body {
 }
 
 /* ==========================================
-   7. แถบเมนูย่อย & แท็บเนื้อหา (Sub Navigation)
+   7. แถบเมนูย่อย & แท็บเนื้อหา (Bottom Navigation Bar)
    ========================================== */
 .sub-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 950;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid #E2E8F0;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    margin: 0 !important;
     display: flex;
+    justify-content: center;
+    align-items: center;
     gap: 8px;
-    margin-bottom: 20px;
-    flex-wrap: wrap;
+    overflow-x: auto;
+    white-space: nowrap;
 }
 
 .sub-nav-btn {
+    flex: 0 0 auto;
     background: var(--surface-white);
     border: 1px solid var(--border-color);
-    padding: 9px 15px;
-    border-radius: 11px;
-    font-size: 13.5px;
+    padding: 8px 14px;
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 1.2;
     font-weight: 500;
     color: var(--text-dark);
     cursor: pointer;
     display: inline-flex;
+    flex-direction: column;
     align-items: center;
-    gap: 7px;
+    justify-content: center;
+    gap: 4px;
+    min-width: 72px;
     transition: all 0.2s;
+}
+
+.sub-nav-btn i {
+    font-size: 17px;
+    margin: 0 !important;
 }
 
 .sub-nav-btn:hover {
@@ -749,14 +773,9 @@ body {
     box-shadow: 0 4px 12px rgba(30, 58, 138, 0.22);
 }
 
-#admin-dashboard .sub-nav {
-    gap: 6px;
-}
-
-#admin-dashboard .sub-nav-btn {
-    padding: 8px 13px;
-    font-size: 13px;
-    white-space: nowrap;
+#member-dashboard,
+#admin-dashboard {
+    padding-bottom: 95px !important;
 }
 
 .tab-content {
@@ -1636,7 +1655,7 @@ body {
 
 .toast-container {
     position: fixed;
-    bottom: 20px;
+    bottom: 85px;
     right: 20px;
     z-index: 10000;
     display: flex;
@@ -1705,6 +1724,25 @@ body {
 
     .promo-overlay h4 {
         font-size: 17px;
+    }
+}
+
+@media (max-width: 640px) {
+    .sub-nav {
+        justify-content: space-around;
+        gap: 4px;
+        padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
+    }
+
+    .sub-nav-btn {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 6px 4px;
+        font-size: 10.5px;
+    }
+
+    .sub-nav-btn i {
+        font-size: 16px;
     }
 }
 
