@@ -132,6 +132,9 @@
                     <button type="button" onclick="quickNavigateMemberTab('redeem-history', 1)">
                         <i class="fa-solid fa-ticket"></i> ประวัติการแลกของรางวัล
                     </button>
+                    <button type="button" onclick="quickNavigateMemberTab('point-history', 2)">
+                        <i class="fa-solid fa-clock-rotate-left"></i> ประวัติการรับแต้ม
+                    </button>
                     <button type="button" onclick="toggleMemberDrawer(false); openMemberBarcodeModal();">
                         <i class="fa-solid fa-barcode"></i> ขยายบาร์โค้ดสแกนแต้ม
                     </button>
@@ -212,6 +215,9 @@
                 <button type="button" class="sub-nav-btn" onclick="switchMemberTab('redeem-history', this)">
                     <i class="fa-solid fa-ticket"></i> ประวัติการแลกของรางวัล
                 </button>
+                <button type="button" class="sub-nav-btn" onclick="switchMemberTab('point-history', this)">
+                    <i class="fa-solid fa-clock-rotate-left"></i> ประวัติการรับแต้ม
+                </button>
             </div>
 
             <!-- แท็บแลกของรางวัล -->
@@ -246,6 +252,26 @@
                                 </tr>
                             </thead>
                             <tbody id="mem-redeem-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- แท็บประวัติการรับแต้ม -->
+            <div id="mem-tab-point-history" class="tab-content">
+                <div class="card-box">
+                    <h3><i class="fa-solid fa-clock-rotate-left"></i> ประวัติการรับแต้มสะสม</h3>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>วัน-เวลา</th>
+                                    <th>รายละเอียด / หมายเหตุ</th>
+                                    <th>ยอดซื้อ</th>
+                                    <th>แต้มที่ได้รับ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mem-point-history-tbody"></tbody>
                         </table>
                     </div>
                 </div>
