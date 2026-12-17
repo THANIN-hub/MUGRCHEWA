@@ -283,7 +283,13 @@
 
             <!-- เมนูจัดการสำหรับผู้ดูแลร้าน -->
             <div class="sub-nav">
-                <button type="button" class="sub-nav-btn active" onclick="switchAdminTab('redemptions', this)">
+                <button type="button" class="sub-nav-btn active" onclick="switchAdminTab('points', this)">
+                    <i class="fa-solid fa-coins"></i> เพิ่มแต้มสมาชิก
+                </button>
+                <button type="button" class="sub-nav-btn" onclick="switchAdminTab('rate', this)">
+                    <i class="fa-solid fa-sliders"></i> ปรับอัตราแต้ม
+                </button>
+                <button type="button" class="sub-nav-btn" onclick="switchAdminTab('redemptions', this)">
                     <i class="fa-solid fa-ticket"></i> ประวัติแลกรางวัล
                 </button>
                 <button type="button" class="sub-nav-btn" onclick="switchAdminTab('promotions', this)">
@@ -297,8 +303,81 @@
                 </button>
             </div>
 
-            <!-- แท็บ 1: ประวัติการแลกของรางวัล -->
-            <div id="admin-tab-redemptions" class="tab-content active">
+            <!-- แท็บ 1: ค้นหาและเพิ่มแต้มสมาชิก (หน้าแรกแอดมิน) -->
+            <div id="admin-tab-points" class="tab-content active">
+                <div class="card-box" style="max-width: 680px;">
+                    <h3><i class="fa-solid fa-magnifying-glass-plus"></i> ค้นหาและเพิ่มแต้มสมาชิก</h3>
+                    <div class="form-group">
+                        <label for="quick-member-search">ค้นหาสมาชิก (สแกนบาร์โค้ด / เบอร์โทร / ชื่อ)</label>
+                        <div class="pos-barcode-input-wrap">
+                            <i class="fa-solid fa-barcode barcode-prefix-icon"></i>
+                            <input type="text" id="quick-member-search" list="quick-members-datalist" placeholder="ยิงบาร์โค้ด หรือพิมพ์เบอร์โทร / ชื่อสมาชิก..." oninput="handleQuickMemberSearch()" autocomplete="off">
+                            <button type="button" class="btn-clear-pos" onclick="clearQuickMember()" title="ล้างการค้นหา">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <datalist id="quick-members-datalist"></datalist>
+                        <input type="hidden" id="quick-selected-user-id">
+                    </div>
+
+                    <div id="quick-member-info" style="display: none; background: #EFF6FF; border: 1.5px solid #BFDBFE; border-radius: 12px; padding: 14px; margin-bottom: 14px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div>
+                                <strong id="quick-mem-name" style="font-size: 16px; color: var(--primary-blue);">-</strong>
+                                <div id="quick-mem-phone" style="font-size: 13px; color: var(--text-muted);">-</div>
+                            </div>
+                            <div style="text-align: right;">
+                                <span style="font-size: 12px; color: var(--text-muted);">แต้มปัจจุบัน</span>
+                                <div id="quick-mem-points" style="font-size: 22px; font-weight: 800; color: var(--primary-blue);">0 แต้ม</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form id="quick-add-points-form" onsubmit="handleQuickAddPoints(event)">
+                        <div class="form-group">
+                            <label for="quick-purchase-amount">ยอดซื้อ (บาท) เพื่อคำนวณแต้มอัตโนมัติ</label>
+                            <input type="number" id="quick-purchase-amount" min="0" step="1" placeholder="เช่น 100 บาท" oninput="previewQuickPoints()">
+                            <small id="quick-points-preview" style="display: block; margin-top: 6px; color: var(--success-green); font-weight: 600;">
+                                จะได้รับ: 0 แต้ม (อัตราทุก 20 บาท = 1 แต้ม)
+                            </small>
+                        </div>
+                        <div class="form-group">
+                            <label for="quick-manual-points">หรือระบุจำนวนแต้มที่ต้องการเพิ่มเอง (ไม่บังคับ)</label>
+                            <input type="number" id="quick-manual-points" min="0" step="1" placeholder="กรอกแต้มโดยตรงถ้าไม่คิดจากยอดซื้อ" oninput="previewQuickPoints()">
+                        </div>
+                        <div class="form-group">
+                            <label for="quick-points-note">หมายเหตุ (ไม่บังคับ)</label>
+                            <input type="text" id="quick-points-note" placeholder="เช่น ซื้อเครื่องดื่มหน้าร้าน, โปรพิเศษ">
+                        </div>
+                        <button type="submit" id="btn-quick-add-points" class="btn btn-primary btn-block">
+                            <i class="fa-solid fa-plus-circle"></i> ยืนยันเพิ่มแต้มให้สมาชิก
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- แท็บ 2: ปรับอัตราคำนวณแต้ม -->
+            <div id="admin-tab-rate" class="tab-content">
+                <div class="card-box" style="max-width: 560px;">
+                    <h3><i class="fa-solid fa-sliders"></i> ปรับอัตราคำนวณแต้ม</h3>
+                    <p class="text-muted" style="margin-bottom: 14px;">กำหนดเงื่อนไขว่าลูกค้าต้องมียอดซื้อกี่บาท จึงจะได้รับ 1 แต้มสะสม (อัปเดตหน้าสมาชิกแบบเรียลไทม์)</p>
+                    <form id="rate-settings-form" onsubmit="handleUpdateRate(event)">
+                        <div class="form-group">
+                            <label for="setting-baht-per-point">ยอดซื้อกี่บาท = 1 แต้ม</label>
+                            <input type="number" id="setting-baht-per-point" min="1" value="20" required>
+                        </div>
+                        <div style="background: #FEFCE8; border: 1.5px solid #FDE047; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-size: 13.5px; color: #854D0E;">
+                            <i class="fa-solid fa-circle-info"></i> อัตราปัจจุบัน: ทุกยอดซื้อ <strong><span id="current-rate-label">20</span> บาท = 1 แต้ม</strong>
+                        </div>
+                        <button type="submit" class="btn btn-secondary btn-block">
+                            <i class="fa-solid fa-floppy-disk"></i> บันทึกอัตราแต้มใหม่
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- แท็บ 3: ประวัติการแลกของรางวัล -->
+            <div id="admin-tab-redemptions" class="tab-content">
                 <div class="card-box">
                     <h3><i class="fa-solid fa-ticket"></i> ประวัติการแลกของรางวัลของสมาชิก (ตัดแต้มอัตโนมัติ)</h3>
                     <div class="table-responsive">
@@ -319,7 +398,7 @@
                 </div>
             </div>
 
-            <!-- แท็บ 2: จัดการแบนเนอร์โปรโมชั่น -->
+            <!-- แท็บ 4: จัดการแบนเนอร์โปรโมชั่น -->
             <div id="admin-tab-promotions" class="tab-content">
                 <div class="card-box">
                     <div class="card-header-flex">
@@ -332,7 +411,7 @@
                 </div>
             </div>
 
-            <!-- แท็บ 3: จัดการข้อมูลสมาชิก (CRUD) -->
+            <!-- แท็บ 5: จัดการข้อมูลสมาชิก (CRUD) -->
             <div id="admin-tab-members" class="tab-content">
                 <div class="card-box">
                     <div class="card-header-flex">
@@ -361,7 +440,7 @@
                 </div>
             </div>
 
-            <!-- แท็บ 4: จัดการของรางวัล (CRUD) -->
+            <!-- แท็บ 6: จัดการของรางวัล (CRUD) -->
             <div id="admin-tab-rewards" class="tab-content">
                 <div class="card-box">
                     <div class="card-header-flex">
