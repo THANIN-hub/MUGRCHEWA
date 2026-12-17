@@ -910,10 +910,145 @@ async function saveMemberProfile(event) {
 // ==========================================
 function initAdminDashboard() {
     updateAdminKPIs();
+
+    const rateInput = document.getElementById('setting-baht-per-point');
+    const rateLabel = document.getElementById('current-rate-label');
+    if (rateInput) rateInput.value = db.settings.bahtPerPoint;
+    if (rateLabel) rateLabel.textContent = db.settings.bahtPerPoint;
+
+    populateQuickMemberDatalist();
+    previewQuickPoints();
+
     renderAdminRedemptions();
     renderAdminPromotions();
     renderAdminMembers();
     renderAdminRewards();
+}
+
+function populateQuickMemberDatalist() {
+    const dl = document.getElementById('quick-members-datalist');
+    if (!dl) return;
+    const members = db.users.filter(u => u.role === 'member');
+    dl.innerHTML = members.map(m => `<option value="${m.phone}">${m.fullname} (แต้ม: ${m.points})</option>`).join('');
+}
+
+function handleQuickMemberSearch() {
+    const query = (document.getElementById('quick-member-search')?.value || '').trim().toLowerCase();
+    const hiddenId = document.getElementById('quick-selected-user-id');
+    const infoBox = document.getElementById('quick-member-info');
+    if (!hiddenId || !infoBox) return;
+
+    if (!query) {
+        hiddenId.value = '';
+        infoBox.style.display = 'none';
+        return;
+    }
+
+    const found = db.users.find(u =>
+        u.role === 'member' && (
+            u.phone.toLowerCase() === query ||
+            u.fullname.toLowerCase() === query ||
+            u.phone.includes(query) ||
+            u.fullname.toLowerCase().includes(query)
+        )
+    );
+
+    if (found) {
+        hiddenId.value = String(found.id);
+        document.getElementById('quick-mem-name').textContent = found.fullname;
+        document.getElementById('quick-mem-phone').textContent = `เบอร์โทรศัพท์: ${found.phone}`;
+        document.getElementById('quick-mem-points').textContent = `${found.points} แต้ม`;
+        infoBox.style.display = 'block';
+    } else {
+        hiddenId.value = '';
+        infoBox.style.display = 'none';
+    }
+}
+
+function clearQuickMember() {
+    document.getElementById('quick-member-search').value = '';
+    document.getElementById('quick-selected-user-id').value = '';
+    document.getElementById('quick-member-info').style.display = 'none';
+}
+
+function previewQuickPoints() {
+    const amount = Number(document.getElementById('quick-purchase-amount')?.value || 0);
+    const manual = Number(document.getElementById('quick-manual-points')?.value || 0);
+    const rate = Number(db.settings.bahtPerPoint) || 20;
+    const pts = manual > 0 ? manual : Math.floor(amount / rate);
+
+    const previewEl = document.getElementById('quick-points-preview');
+    if (previewEl) {
+        previewEl.textContent = manual > 0
+            ? `จะได้รับ: +${pts} แต้ม (ระบุแต้มโดยตรง)`
+            : `จะได้รับ: +${pts} แต้ม (อัตราทุก ${rate} บาท = 1 แต้ม)`;
+    }
+}
+
+async function handleQuickAddPoints(event) {
+    event.preventDefault();
+    const userId = document.getElementById('quick-selected-user-id').value;
+    if (!userId) return showToast('กรุณาค้นหาและเลือกสมาชิกก่อนเพิ่มแต้ม');
+
+    const member = db.users.find(u => String(u.id) === String(userId));
+    if (!member) return showToast('ไม่พบข้อมูลสมาชิก');
+
+    const amount = Number(document.getElementById('quick-purchase-amount').value || 0);
+    const manual = Number(document.getElementById('quick-manual-points').value || 0);
+    const note = document.getElementById('quick-points-note').value.trim();
+    const rate = Number(db.settings.bahtPerPoint) || 20;
+    const pointsToAdd = manual > 0 ? manual : Math.floor(amount / rate);
+
+    if (pointsToAdd <= 0) return showToast('จำนวนแต้มที่เพิ่มต้องมากกว่า 0');
+
+    const newPoints = Number(member.points || 0) + pointsToAdd;
+
+    if (supabaseClient) {
+        const { error: uErr } = await supabaseClient.from('users').update({ points: newPoints }).eq('id', member.id);
+        if (uErr) return showToast('อัปเดตแต้มไม่สำเร็จ: ' + uErr.message);
+
+        await supabaseClient.from('point_history').insert([{
+            user_id: member.id,
+            amount: amount,
+            points_earned: pointsToAdd,
+            note: note || (manual > 0 ? 'เพิ่มแต้มโดยแอดมิน' : `ยอดซื้อ ${amount} บาท`)
+        }]);
+    }
+
+    member.points = newPoints;
+    member.totalEarned = (member.totalEarned || 0) + pointsToAdd;
+    saveDB();
+
+    document.getElementById('quick-mem-points').textContent = `${newPoints} แต้ม`;
+    document.getElementById('quick-purchase-amount').value = '';
+    document.getElementById('quick-manual-points').value = '';
+    document.getElementById('quick-points-note').value = '';
+    previewQuickPoints();
+    populateQuickMemberDatalist();
+    updateAdminKPIs();
+    renderAdminMembers();
+
+    showToast(`เพิ่ม +${pointsToAdd} แต้มให้ ${member.fullname} เรียบร้อยแล้ว (รวม ${newPoints} แต้ม)`);
+}
+
+async function handleUpdateRate(event) {
+    event.preventDefault();
+    const val = parseInt(document.getElementById('setting-baht-per-point').value, 10);
+    if (!val || val < 1) return showToast('กรุณากรอกตัวเลขที่มากกว่า 0');
+
+    db.settings.bahtPerPoint = val;
+
+    if (supabaseClient) {
+        await supabaseClient.from('settings').upsert({
+            setting_key: 'baht_per_point',
+            setting_value: String(val)
+        });
+    }
+
+    saveDB();
+    document.getElementById('current-rate-label').textContent = val;
+    previewQuickPoints();
+    showToast(`อัปเดตอัตราคำนวณแต้มเป็นทุก ${val} บาท = 1 แต้มแล้ว`);
 }
 
 function updateAdminKPIs() {
@@ -1134,6 +1269,7 @@ async function saveMember(event) {
     saveDB();
     closeModal('member-modal');
     updateAdminKPIs();
+    populateQuickMemberDatalist();
     renderAdminMembers();
     showToast('บันทึกข้อมูลสมาชิกเรียบร้อยแล้ว');
 }
@@ -1144,6 +1280,7 @@ async function deleteMember(memberId) {
     if (supabaseClient) await supabaseClient.from('users').delete().eq('id', memberId);
     saveDB();
     updateAdminKPIs();
+    populateQuickMemberDatalist();
     renderAdminMembers();
     showToast('ลบข้อมูลสมาชิกเรียบร้อยแล้ว');
 }
