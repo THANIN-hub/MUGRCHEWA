@@ -64,6 +64,7 @@ const DEFAULT_DB = {
         }
     ],
     redemptions: [],
+    pointHistory: [],
     auditLogs: []
 };
 
@@ -138,11 +139,12 @@ function handleIncomingRealtimeSync(eventPayload = null) {
 async function syncFromSupabase(silent = true) {
     if (!supabaseClient) return;
     try {
-        const [usersRes, rewsRes, promosRes, redemsRes, settingsRes] = await Promise.all([
+        const [usersRes, rewsRes, promosRes, redemsRes, pointHistRes, settingsRes] = await Promise.all([
             supabaseClient.from('users').select('*'),
             supabaseClient.from('rewards').select('*').order('id', { ascending: true }),
             supabaseClient.from('promotions').select('*').order('id', { ascending: false }),
             supabaseClient.from('redemptions').select('*, users(full_name, student_id, username), rewards(name, image)').order('created_at', { ascending: false }),
+            supabaseClient.from('point_history').select('*').order('created_at', { ascending: false }),
             supabaseClient.from('settings').select('*')
         ]);
 
@@ -190,6 +192,16 @@ async function syncFromSupabase(silent = true) {
                 pointsSpent: Number(r.points_spent),
                 status: r.status === 'approved' ? 'แลกสำเร็จ' : r.status,
                 createdAt: r.created_at
+            }));
+        }
+        if (pointHistRes.data) {
+            db.pointHistory = pointHistRes.data.map(p => ({
+                id: String(p.id),
+                userId: String(p.user_id),
+                amount: Number(p.amount || 0),
+                pointsEarned: Number(p.points_earned || 0),
+                note: p.note || 'รับแต้มสะสม',
+                createdAt: p.created_at
             }));
         }
         if (settingsRes.data) {
@@ -510,6 +522,7 @@ function initMemberDashboard(isRealtimeUpdate = false) {
     renderMemberPromos();
     renderMemberRewards();
     renderMemberRedeemHistory();
+    renderMemberPointHistory();
 }
 
 function openMemberBarcodeModal() {
@@ -593,7 +606,7 @@ async function switchMemberTab(tabName, btnEl) {
     document.querySelectorAll('#member-dashboard .tab-content').forEach(c => c.classList.remove('active'));
     document.getElementById(`mem-tab-${tabName}`).classList.add('active');
 
-    if (tabName === 'redeem-history' && supabaseClient) {
+    if ((tabName === 'redeem-history' || tabName === 'point-history') && supabaseClient) {
         await syncFromSupabase(true);
     }
 }
@@ -857,6 +870,26 @@ function renderMemberRedeemHistory() {
     `).join('');
 }
 
+function renderMemberPointHistory() {
+    const tbody = document.getElementById('mem-point-history-tbody');
+    if (!tbody || !currentUser) return;
+
+    const myHistory = (db.pointHistory || []).filter(p => String(p.userId) === String(currentUser.id));
+    if (myHistory.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">ยังไม่มีประวัติการรับแต้ม</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = myHistory.map(p => `
+        <tr>
+            <td>${formatDateTime(p.createdAt)}</td>
+            <td>${p.note || 'รับแต้มสะสม'}</td>
+            <td>${p.amount > 0 ? p.amount.toLocaleString() + ' บาท' : '-'}</td>
+            <td><strong style="color: var(--success-green);">+${p.pointsEarned} แต้ม</strong></td>
+        </tr>
+    `).join('');
+}
+
 function openProfileModal() {
     document.getElementById('prof-fullname').value = currentUser.fullname;
     document.getElementById('prof-phone').value = currentUser.phone;
@@ -1017,6 +1050,17 @@ async function handleQuickAddPoints(event) {
 
     member.points = newPoints;
     member.totalEarned = (member.totalEarned || 0) + pointsToAdd;
+
+    if (!db.pointHistory) db.pointHistory = [];
+    db.pointHistory.unshift({
+        id: 'PH-' + Date.now(),
+        userId: String(member.id),
+        amount: amount,
+        pointsEarned: pointsToAdd,
+        note: note || (manual > 0 ? 'เพิ่มแต้มโดยแอดมิน' : `ยอดซื้อ ${amount} บาท`),
+        createdAt: new Date().toISOString()
+    });
+
     saveDB();
 
     document.getElementById('quick-mem-points').textContent = `${newPoints} แต้ม`;
