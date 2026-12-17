@@ -126,10 +126,10 @@
                     <button type="button" class="quick-drawer-close" onclick="toggleMemberDrawer(false)">&times;</button>
                 </div>
                 <nav class="quick-drawer-nav">
-                    <button type="button" onclick="quickNavigateMemberTab('rewards', 0)">
+                    <button type="button" onclick="quickNavigateMemberTab('rewards', 1)">
                         <i class="fa-solid fa-gift"></i> แลกของรางวัล
                     </button>
-                    <button type="button" onclick="quickNavigateMemberTab('redeem-history', 1)">
+                    <button type="button" onclick="quickNavigateMemberTab('redeem-history', 0)">
                         <i class="fa-solid fa-ticket"></i> ประวัติการแลกของรางวัล
                     </button>
                     <button type="button" onclick="quickNavigateMemberTab('point-history', 2)">
@@ -207,16 +207,19 @@
             <!-- สไลด์แบนเนอร์โปรโมชั่น -->
             <div id="member-promo-section" class="promo-slider-wrapper"></div>
 
-            <!-- เมนูย่อยของสมาชิก -->
+            <!-- เมนูย่อยของสมาชิก (Bottom Nav มีปุ่มโฮมตรงกลาง) -->
             <div class="sub-nav">
-                <button type="button" class="sub-nav-btn active" onclick="switchMemberTab('rewards', this)">
-                    <i class="fa-solid fa-gift"></i> แลกของรางวัล
-                </button>
                 <button type="button" class="sub-nav-btn" onclick="switchMemberTab('redeem-history', this)">
-                    <i class="fa-solid fa-ticket"></i> ประวัติการแลกของรางวัล
+                    <i class="fa-solid fa-ticket"></i>
+                    <span>ประวัติแลก</span>
+                </button>
+                <button type="button" class="sub-nav-btn sub-nav-home active" onclick="goHomeMember(this)" title="กลับหน้าแรก">
+                    <i class="fa-solid fa-house"></i>
+                    <span>หน้าแรก</span>
                 </button>
                 <button type="button" class="sub-nav-btn" onclick="switchMemberTab('point-history', this)">
-                    <i class="fa-solid fa-clock-rotate-left"></i> ประวัติการรับแต้ม
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span>ประวัติแต้ม</span>
                 </button>
             </div>
 
@@ -307,22 +310,27 @@
                 </div>
             </div>
 
-            <!-- เมนูจัดการสำหรับผู้ดูแลร้าน -->
+            <!-- เมนูจัดการสำหรับผู้ดูแลร้าน (Bottom Nav มีปุ่มโฮมตรงกลาง) -->
             <div class="sub-nav">
-                <button type="button" class="sub-nav-btn active" onclick="switchAdminTab('points', this)">
-                    <i class="fa-solid fa-coins"></i> เพิ่มแต้มสมาชิก
-                </button>
                 <button type="button" class="sub-nav-btn" onclick="switchAdminTab('redemptions', this)">
-                    <i class="fa-solid fa-ticket"></i> ประวัติแลกรางวัล
+                    <i class="fa-solid fa-ticket"></i>
+                    <span>ประวัติแลก</span>
                 </button>
                 <button type="button" class="sub-nav-btn" onclick="switchAdminTab('promotions', this)">
-                    <i class="fa-solid fa-bullhorn"></i> โปรโมชั่น
+                    <i class="fa-solid fa-bullhorn"></i>
+                    <span>โปรโมชั่น</span>
+                </button>
+                <button type="button" class="sub-nav-btn sub-nav-home active" onclick="goHomeAdmin(this)" title="กลับหน้าแรก (เพิ่มแต้ม)">
+                    <i class="fa-solid fa-house"></i>
+                    <span>หน้าแรก</span>
                 </button>
                 <button type="button" class="sub-nav-btn" onclick="switchAdminTab('members', this)">
-                    <i class="fa-solid fa-user-gear"></i> สมาชิก
+                    <i class="fa-solid fa-user-gear"></i>
+                    <span>สมาชิก</span>
                 </button>
                 <button type="button" class="sub-nav-btn" onclick="switchAdminTab('rewards', this)">
-                    <i class="fa-solid fa-boxes-stacked"></i> ของรางวัล
+                    <i class="fa-solid fa-boxes-stacked"></i>
+                    <span>ของรางวัล</span>
                 </button>
             </div>
 

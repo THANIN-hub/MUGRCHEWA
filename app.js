@@ -1526,3 +1526,16 @@ async function registerPushNotification(user) {
         console.error('Push registration error:', err);
     }
 }
+
+// ==========================================
+// 8. ฟังก์ชันปุ่มโฮมตรงกลาง (Bottom Nav Home)
+// ==========================================
+function goHomeMember(btnEl) {
+    switchMemberTab('rewards', btnEl);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function goHomeAdmin(btnEl) {
+    switchAdminTab('points', btnEl);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
