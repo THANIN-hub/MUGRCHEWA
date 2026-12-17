@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MUG R-CHEWA - Cafe POS & Loyalty</title>
+    <title>MUG R-CHEWA - Loyalty System</title>
     <!-- Google Fonts: Prompt -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,10 +17,10 @@
     <!-- Custom CSS -->
     <link rel="stylesheet" href="style.css">
     <link rel="icon" type="image/png" href="ICON.jpg">
-<link rel="shortcut icon" type="image/png" href="ICON.jpg">
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#1E3A8A">
-<link rel="apple-touch-icon" href="ICON.jpg">
+    <link rel="shortcut icon" type="image/png" href="ICON.jpg">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1E3A8A">
+    <link rel="apple-touch-icon" href="ICON.jpg">
 </head>
 <body>
 
@@ -37,7 +37,7 @@
                     <img src="ICON.jpg" alt="โลโก้ร้านมักอาชีวะ" style="width: 40px; height: 40px; object-fit: cover; border-radius: 50%;">
                 </div>
                 <h1>ร้านมักอาชีวะ</h1>
-                <p>ระบบ POS คาเฟ่ & สะสมแต้มสมาชิกดิจิทัล</p>
+                <p>ระบบสะสมแต้มสมาชิกดิจิทัล</p>
             </div>
 
             <div class="auth-tabs">
@@ -129,10 +129,7 @@
                     <button type="button" onclick="quickNavigateMemberTab('rewards', 0)">
                         <i class="fa-solid fa-gift"></i> แลกของรางวัล
                     </button>
-                    <button type="button" onclick="quickNavigateMemberTab('earn-history', 1)">
-                        <i class="fa-solid fa-receipt"></i> ประวัติการซื้อ & ใบเสร็จ
-                    </button>
-                    <button type="button" onclick="quickNavigateMemberTab('redeem-history', 2)">
+                    <button type="button" onclick="quickNavigateMemberTab('redeem-history', 1)">
                         <i class="fa-solid fa-ticket"></i> ประวัติการแลกของรางวัล
                     </button>
                     <button type="button" onclick="toggleMemberDrawer(false); openMemberBarcodeModal();">
@@ -212,9 +209,6 @@
                 <button type="button" class="sub-nav-btn active" onclick="switchMemberTab('rewards', this)">
                     <i class="fa-solid fa-gift"></i> แลกของรางวัล
                 </button>
-                <button type="button" class="sub-nav-btn" onclick="switchMemberTab('earn-history', this)">
-                    <i class="fa-solid fa-receipt"></i> ประวัติการซื้อ & ใบเสร็จ
-                </button>
                 <button type="button" class="sub-nav-btn" onclick="switchMemberTab('redeem-history', this)">
                     <i class="fa-solid fa-ticket"></i> ประวัติการแลกของรางวัล
                 </button>
@@ -233,31 +227,6 @@
                     </div>
                 </div>
                 <div id="member-rewards-grid" class="rewards-grid"></div>
-            </div>
-
-            <!-- แท็บประวัติการซื้อสินค้า สะสมแต้ม และใบเสร็จอิเล็กทรอนิกส์ -->
-            <div id="mem-tab-earn-history" class="tab-content">
-                <div class="card-box">
-                    <div class="card-header-flex">
-                        <h3 style="margin-bottom: 0;"><i class="fa-solid fa-receipt"></i> ประวัติการซื้อสินค้า สะสมแต้ม และใบเสร็จอิเล็กทรอนิกส์</h3>
-                        <span class="text-muted">คลิกปุ่ม "ดูใบเสร็จ" เพื่อเปิด E-Receipt หรือสั่งพิมพ์</span>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>เลขที่บิล</th>
-                                    <th>วัน-เวลา</th>
-                                    <th>รายการที่สั่ง / หมายเหตุ</th>
-                                    <th>ยอดซื้อ (บาท)</th>
-                                    <th>แต้มที่ได้รับ</th>
-                                    <th>ใบเสร็จอิเล็กทรอนิกส์</th>
-                                </tr>
-                            </thead>
-                            <tbody id="mem-earn-tbody"></tbody>
-                        </table>
-                    </div>
-                </div>
             </div>
 
             <!-- แท็บประวัติการแลกของรางวัล -->
@@ -284,7 +253,7 @@
         </main>
 
         <!-- ==========================================
-             มุมมองที่ 2.2: ระบบสำหรับผู้ดูแลร้าน (Admin / POS View)
+             มุมมองที่ 2.2: ระบบสำหรับผู้ดูแลร้าน (Admin View)
              ========================================== -->
         <main id="admin-dashboard" class="container hidden">
             <!-- แถบสถิติภาพรวม (KPI Summary) -->
@@ -299,7 +268,7 @@
                 <div class="stat-card">
                     <div class="stat-icon yellow"><i class="fa-solid fa-star"></i></div>
                     <div class="stat-details">
-                        <span>แต้มที่แจกไปแล้ว</span>
+                        <span>แต้มสะสมรวมในระบบ</span>
                         <h3 id="stat-total-points">0</h3>
                     </div>
                 </div>
@@ -310,30 +279,11 @@
                         <h3 id="stat-total-redemptions">0</h3>
                     </div>
                 </div>
-                <div class="stat-card">
-                    <div class="stat-icon purple"><i class="fa-solid fa-baht-sign"></i></div>
-                    <div class="stat-details">
-                        <span>ยอดขายสะสม (บาท)</span>
-                        <h3 id="stat-total-sales">0</h3>
-                    </div>
-                </div>
             </div>
 
             <!-- เมนูจัดการสำหรับผู้ดูแลร้าน -->
             <div class="sub-nav">
-                <button type="button" class="sub-nav-btn active" onclick="switchAdminTab('pos', this)">
-                    <i class="fa-solid fa-cash-register"></i> หน้าขาย POS คาเฟ่
-                </button>
-                <button type="button" class="sub-nav-btn" onclick="switchAdminTab('products', this)">
-                    <i class="fa-solid fa-mug-saucer"></i> จัดการเมนูร้าน
-                </button>
-                <button type="button" class="sub-nav-btn" onclick="switchAdminTab('reports', this)">
-                    <i class="fa-solid fa-file-invoice-dollar"></i> ประวัติบิล & รายงาน
-                </button>
-                <button type="button" class="sub-nav-btn" onclick="switchAdminTab('receipt-settings', this)">
-                    <i class="fa-solid fa-sliders"></i> ตั้งค่าใบเสร็จ
-                </button>
-                <button type="button" class="sub-nav-btn" onclick="switchAdminTab('redemptions', this)">
+                <button type="button" class="sub-nav-btn active" onclick="switchAdminTab('redemptions', this)">
                     <i class="fa-solid fa-ticket"></i> ประวัติแลกรางวัล
                 </button>
                 <button type="button" class="sub-nav-btn" onclick="switchAdminTab('promotions', this)">
@@ -347,333 +297,8 @@
                 </button>
             </div>
 
-            <!-- ==========================================
-                 แท็บ 1: หน้าขาย POS คาเฟ่
-                 ========================================== -->
-            <div id="admin-tab-pos" class="tab-content active">
-                <div class="pos-cafe-layout">
-                    <!-- ฝั่งซ้าย: ปุ่มกดเลือกเมนูสินค้า + ตั้งค่าอัตราคำนวณแต้ม -->
-                    <div style="display: flex; flex-direction: column; gap: 20px;">
-                        <div class="card-box">
-                            <div class="card-header-flex" style="margin-bottom: 12px;">
-                                <h3 style="margin-bottom: 0;"><img src="ICON.jpg" alt="โลโก้ร้านมักอาชีวะ" style="width: 40px; height: 40px; object-fit: cover; border-radius: 50%;"> เลือกเมนูที่ลูกค้าสั่ง</h3>
-                                <button type="button" class="btn btn-primary" style="padding: 7px 14px; font-size: 13px;" onclick="openProductModal()">
-                                    <i class="fa-solid fa-plus"></i> เพิ่มเมนูใหม่
-                                </button>
-                            </div>
-
-                            <div id="pos-category-tabs" class="pos-category-bar"></div>
-                            <div id="pos-menu-grid" class="pos-menu-grid"></div>
-                        </div>
-
-                        <!-- กล่องตั้งค่าอัตราคำนวณแต้มสะสม -->
-                        <div class="card-box">
-                            <h3 style="margin-bottom: 10px;"><i class="fa-solid fa-coins"></i> ตั้งค่าอัตราคำนวณแต้มสะสม</h3>
-                            <form id="rate-settings-form" onsubmit="handleUpdateRate(event)" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
-                                <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 200px;">
-                                    <label for="setting-baht-per-point">ยอดซื้อกี่บาท = 1 แต้ม (ปัจจุบัน: ทุก <span id="pos-current-rate-label">20</span> บาท = 1 แต้ม)</label>
-                                    <input type="number" id="setting-baht-per-point" min="1" value="20" required>
-                                </div>
-                                <button type="submit" class="btn btn-secondary">
-                                    <i class="fa-solid fa-floppy-disk"></i> บันทึกอัตราแต้ม
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <!-- ฝั่งขวา: บิลรายการสั่งซื้อ & ชำระเงิน -->
-                    <div class="card-box pos-cart-panel">
-                        <div class="card-header-flex" style="margin-bottom: 10px;">
-                            <h3 style="margin-bottom: 0;"><i class="fa-solid fa-receipt"></i> รายการในบิลปัจจุบัน</h3>
-                            <button type="button" class="btn btn-danger" onclick="clearPOSCart()">
-                                <i class="fa-solid fa-trash-can"></i> ล้างบิล
-                            </button>
-                        </div>
-
-                        <!-- ค้นหาหรือยิงบาร์โค้ดสมาชิก -->
-                        <div class="form-group" style="margin-bottom: 12px;">
-                            <label for="pos-member-search" style="font-size: 13px;">สมาชิกสะสมแต้ม & ส่ง E-Receipt (สแกนบาร์โค้ด หรือพิมพ์เบอร์โทร)</label>
-                            <div class="pos-barcode-input-wrap">
-                                <i class="fa-solid fa-user-tag barcode-prefix-icon"></i>
-                                <input type="text" id="pos-member-search" list="pos-members-datalist" placeholder="ระบุเบอร์โทรสมาชิกเพื่อรับแต้ม & E-Receipt (เว้นว่างได้)" oninput="handlePOSMemberSearch()" onkeydown="handlePOSBarcodeKeydown(event)" autocomplete="off">
-                                <button type="button" class="btn-clear-pos" onclick="clearPOSMember()" title="ล้างข้อมูลสมาชิก">
-                                    <i class="fa-solid fa-xmark"></i>
-                                </button>
-                            </div>
-                            <datalist id="pos-members-datalist"></datalist>
-                            <input type="hidden" id="pos-selected-user-id">
-                            <div id="pos-member-status" style="margin-top: 6px;"></div>
-                        </div>
-
-                        <!-- รายการสินค้าในตะกร้า -->
-                        <div id="pos-cart-items" class="pos-cart-items">
-                            <div class="pos-empty-cart">
-                                <i class="fa-solid fa-hand-pointer"></i>
-                                <p>คลิกเลือกเมนูทางฝั่งซ้ายเพื่อเพิ่มรายการสั่งซื้อ</p>
-                            </div>
-                        </div>
-
-                        <!-- หมายเหตุเพิ่มเติม -->
-                        <div class="form-group" style="margin-top: 10px; margin-bottom: 12px;">
-                            <input type="text" id="pos-note" placeholder="หมายเหตุออเดอร์ เช่น หวานน้อย, แยกน้ำแข็ง (ไม่บังคับ)">
-                        </div>
-
-                        <!-- กล่องสรุปยอดเงิน & แต้มสะสม -->
-                        <div class="pos-summary-box">
-                            <div class="pos-summary-row">
-                                <span>จำนวนแก้ว/ชิ้นรวม:</span>
-                                <strong id="pos-total-qty">0 รายการ</strong>
-                            </div>
-                            <div class="pos-summary-row">
-                                <span>แต้มสะสมที่จะได้รับ:</span>
-                                <strong id="pos-preview-points" style="color: #D97706;">0 แต้ม</strong>
-                            </div>
-                            <div class="pos-summary-total">
-                                <span>ยอดรวมทั้งสิ้น:</span>
-                                <strong id="pos-total-amount">0 ฿</strong>
-                            </div>
-                        </div>
-
-                        <!-- ระบบเลือกวิธีชำระเงิน -->
-                        <div class="pos-payment-box">
-                            <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 8px;">เลือกช่องทางชำระเงิน</label>
-                            <div class="payment-method-tabs">
-                                <button type="button" id="pay-method-cash" class="pay-method-btn active" onclick="setPaymentMethod('cash')">
-                                    <i class="fa-solid fa-money-bill-wave"></i> เงินสด
-                                </button>
-                                <button type="button" id="pay-method-transfer" class="pay-method-btn" onclick="setPaymentMethod('transfer')">
-                                    <i class="fa-solid fa-qrcode"></i> โอน / สแกน QR
-                                </button>
-                            </div>
-
-                            <div id="pos-cash-section" style="margin-top: 10px;">
-                                <div style="display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
-                                    <button type="button" class="btn btn-outline-sm" onclick="setExactCash()">รับพอดี</button>
-                                    <button type="button" class="btn btn-outline-sm" onclick="addCashReceived(20)">+20</button>
-                                    <button type="button" class="btn btn-outline-sm" onclick="addCashReceived(50)">+50</button>
-                                    <button type="button" class="btn btn-outline-sm" onclick="addCashReceived(100)">+100</button>
-                                    <button type="button" class="btn btn-outline-sm" onclick="addCashReceived(500)">+500</button>
-                                    <button type="button" class="btn btn-outline-sm" onclick="addCashReceived(1000)">+1,000</button>
-                                </div>
-                                <input type="number" id="pos-cash-received" min="0" step="1" placeholder="ระบุจำนวนเงินสดที่รับมา (เว้นว่างได้ถ้ารับพอดี)" oninput="calculatePOSChange()">
-                                <div class="pos-change-row" style="margin-top: 8px;">
-                                    <span>เงินทอน:</span>
-                                    <strong id="pos-change-amount">0 ฿</strong>
-                                </div>
-                            </div>
-
-                            <div id="pos-transfer-section" class="hidden" style="margin-top: 10px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 10px; text-align: center; font-size: 13px; color: var(--primary-blue);">
-                                <i class="fa-solid fa-circle-check"></i> ชำระผ่านการโอนเงิน / สแกน QR เต็มจำนวนตามยอดบิล
-                            </div>
-                        </div>
-
-                        <button type="button" id="btn-pos-checkout" class="btn btn-primary btn-block" style="padding: 13px; font-size: 16px;" onclick="handleCheckoutPOS()">
-                            <i class="fa-solid fa-print"></i> ยืนยันชำระเงิน & ส่งใบเสร็จ
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ==========================================
-                 แท็บ 2: จัดการเมนูอาหาร/เครื่องดื่มของร้าน
-                 ========================================== -->
-            <div id="admin-tab-products" class="tab-content">
-                <div class="card-box">
-                    <div class="card-header-flex">
-                        <h3><i class="fa-solid fa-mug-saucer"></i> รายการเมนูเครื่องดื่มและอาหารของร้าน</h3>
-                        <div class="action-bar">
-                            <input type="text" id="product-search" placeholder="ค้นหาชื่อเมนู / หมวดหมู่..." oninput="renderAdminProducts()">
-                            <button type="button" class="btn btn-primary" onclick="openProductModal()">
-                                <i class="fa-solid fa-plus"></i> เพิ่มเมนูใหม่
-                            </button>
-                        </div>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>ชื่อเมนู</th>
-                                    <th>หมวดหมู่</th>
-                                    <th>ราคาขาย (บาท)</th>
-                                    <th>สถานะหน้าร้าน</th>
-                                    <th>จัดการ</th>
-                                </tr>
-                            </thead>
-                            <tbody id="admin-products-tbody"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ==========================================
-                 แท็บ 3: รายงานสรุปผล & บิลขายย้อนหลัง
-                 ========================================== -->
-            <div id="admin-tab-reports" class="tab-content">
-                <div class="card-box">
-                    <div class="card-header-flex">
-                        <h3><i class="fa-solid fa-chart-line"></i> ประวัติบิลขาย รายงานสรุปยอด และ Audit Log</h3>
-                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                            <button type="button" id="rep-filter-today" class="btn btn-primary" style="padding: 6px 12px; font-size: 13px;" onclick="setReportPeriod('today')">วันนี้</button>
-                            <button type="button" id="rep-filter-week" class="btn btn-outline" style="padding: 6px 12px; font-size: 13px;" onclick="setReportPeriod('week')">7 วันล่าสุด</button>
-                            <button type="button" id="rep-filter-month" class="btn btn-outline" style="padding: 6px 12px; font-size: 13px;" onclick="setReportPeriod('month')">เดือนนี้</button>
-                            <button type="button" id="rep-filter-all" class="btn btn-outline" style="padding: 6px 12px; font-size: 13px;" onclick="setReportPeriod('all')">ทั้งหมด</button>
-                            <button type="button" class="btn btn-secondary" style="padding: 6px 12px; font-size: 13px;" onclick="exportReportCSV()">
-                                <i class="fa-solid fa-file-csv"></i> ส่งออก CSV
-                            </button>
-                        </div>
-                    </div>
-                    <div id="report-summary-content" class="report-box"></div>
-                </div>
-            </div>
-
-            <!-- ==========================================
-                 แท็บ 4: ตั้งค่าปรับแต่งรายละเอียดใบเสร็จ (Receipt Customizer)
-                 ========================================== -->
-            <div id="admin-tab-receipt-settings" class="tab-content">
-                <div class="pos-cafe-layout">
-                    <!-- ฝั่งซ้าย: ฟอร์มตั้งค่าใบเสร็จ -->
-                    <div class="card-box">
-                        <h3><i class="fa-solid fa-sliders"></i> ปรับแต่งรูปแบบและข้อความบนใบเสร็จ</h3>
-                        <form id="receipt-settings-form" onsubmit="saveReceiptSettings(event)">
-                            <div class="form-group">
-                                <label>โลโก้หัวใบเสร็จ (ไม่บังคับ - อัปโหลดรูปโลโก้ร้าน)</label>
-                                <input type="hidden" id="modal-reclogo-image">
-                                <div id="reclogo-dropzone" class="image-dropzone">
-                                    <i class="fa-solid fa-image"></i>
-                                    <p>คลิกเพื่ออัปโหลดโลโก้ร้าน หรือลากไฟล์มาวางที่นี่</p>
-                                    <small>แนะนำรูปสี่เหลี่ยมจัตุรัสหรือแนวนอนพื้นหลังขาว (ย่อขนาดอัตโนมัติ)</small>
-                                    <input type="file" id="reclogo-file-input" accept="image/*" style="display: none;">
-                                </div>
-                                <div id="reclogo-preview-box" class="dropzone-preview-box" style="display: none;">
-                                    <img id="reclogo-preview-img" src="" alt="โลโก้ใบเสร็จ" style="max-height: 90px; width: auto; margin: 0 auto;">
-                                    <br>
-                                    <button type="button" class="btn btn-danger" style="padding: 4px 10px; font-size: 12px; margin-top: 8px;" onclick="clearReceiptLogo()">
-                                        <i class="fa-solid fa-trash"></i> ลบโลโก้
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div class="form-group">
-                                <label for="rec-cfg-shop-name">ชื่อร้านบนหัวใบเสร็จ</label>
-                                <input type="text" id="rec-cfg-shop-name" placeholder="เช่น ร้านมักอาชีวะ (MUG R-CHEWA)" oninput="updateReceiptLivePreview()" required>
-                            </div>
-
-                            <div class="form-group">
-                                <label for="rec-cfg-subtitle">คำโปรย / ประเภทเอกสารใต้ชื่อร้าน</label>
-                                <input type="text" id="rec-cfg-subtitle" placeholder="เช่น ใบเสร็จรับเงินอิเล็กทรอนิกส์ / ใบสรุปรายการ" oninput="updateReceiptLivePreview()">
-                            </div>
-
-                            <div class="form-group">
-                                <label for="rec-cfg-address">ที่อยู่ร้าน / เบอร์โทรติดต่อ / เลขประจำตัวผู้เสียภาษี (ไม่บังคับ)</label>
-                                <input type="text" id="rec-cfg-address" placeholder="เช่น วิทยาลัยอาชีวศึกษา โทร. 08x-xxx-xxxx" oninput="updateReceiptLivePreview()">
-                            </div>
-
-                            <div class="form-group">
-                                <label for="rec-cfg-footer-1">คำลงท้ายใบเสร็จ (บรรทัดที่ 1)</label>
-                                <input type="text" id="rec-cfg-footer-1" placeholder="เช่น ขอบคุณที่ใช้บริการครับ" oninput="updateReceiptLivePreview()">
-                            </div>
-
-                            <div class="form-group">
-                                <label for="rec-cfg-footer-2">คำลงท้ายใบเสร็จ (บรรทัดที่ 2 - เช่น รหัส Wi-Fi / ช่องทางติดตาม)</label>
-                                <input type="text" id="rec-cfg-footer-2" placeholder="เช่น Wi-Fi: MUG_FREE | Pass: 12345678" oninput="updateReceiptLivePreview()">
-                            </div>
-
-                            <div class="form-group">
-                                <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
-                                    <input type="checkbox" id="rec-cfg-show-points" checked style="width: auto; accent-color: var(--primary-blue);" onchange="updateReceiptLivePreview()">
-                                    แสดงกล่องสรุปแต้มสะสมของสมาชิกท้ายใบเสร็จ
-                                </label>
-                            </div>
-
-                            <button type="submit" id="btn-save-rec-settings" class="btn btn-primary btn-block">
-                                <i class="fa-solid fa-floppy-disk"></i> บันทึกการตั้งค่าใบเสร็จ
-                            </button>
-                        </form>
-                    </div>
-
-                    <!-- ฝั่งขวา: ตัวอย่างใบเสร็จแบบเรียลไทม์ (Live Receipt Preview) -->
-                    <div class="card-box" style="background: #F8FAFC;">
-                        <h3><i class="fa-solid fa-eye"></i> ตัวอย่างใบเสร็จจริง (Live Preview)</h3>
-                        <p class="text-muted" style="margin-bottom: 14px;">หน้าตาใบเสร็จที่จะส่งให้ลูกค้าทางออนไลน์และพิมพ์ออกเครื่องพิมพ์</p>
-
-                        <div class="receipt-paper" style="max-width: 340px; margin: 0 auto;">
-                            <div class="receipt-header">
-                                <img id="prev-rec-logo" src="" alt="โลโก้ร้าน" class="receipt-logo-img" style="display: none;">
-                                <h4 id="prev-rec-shop-name">ร้านมักอาชีวะ (MUG R-CHEWA)</h4>
-                                <p id="prev-rec-subtitle">ใบเสร็จรับเงินอิเล็กทรอนิกส์ / ใบสรุปรายการ</p>
-                                <p id="prev-rec-address" style="font-size: 11.5px; color: #64748B; display: none;"></p>
-                                <small>เลขที่บิล: #0099</small><br>
-                                <small>วันที่: 2026-11-28 14:30</small>
-                            </div>
-
-                            <div class="receipt-divider"></div>
-
-                            <div class="receipt-customer">
-                                <div><strong>ลูกค้า:</strong> คุณสมชาย ใจดี</div>
-                                <div><strong>เบอร์สมาชิก:</strong> 0812345678</div>
-                            </div>
-
-                            <div class="receipt-divider"></div>
-
-                            <table class="receipt-items-table">
-                                <thead>
-                                    <tr>
-                                        <th style="text-align: left;">รายการ</th>
-                                        <th style="text-align: center;">จำนวน</th>
-                                        <th style="text-align: right;">รวม</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td>ลาเต้เย็น</td>
-                                        <td style="text-align: center;">x1</td>
-                                        <td style="text-align: right;">50 ฿</td>
-                                    </tr>
-                                    <tr>
-                                        <td>ขนมปังปิ้งเนยนม</td>
-                                        <td style="text-align: center;">x1</td>
-                                        <td style="text-align: right;">25 ฿</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-
-                            <div class="receipt-divider"></div>
-
-                            <div class="receipt-totals">
-                                <div class="rec-row rec-grand-total">
-                                    <span>ยอดรวมสุทธิ</span>
-                                    <span>75 ฿</span>
-                                </div>
-                                <div class="rec-row">
-                                    <span>ช่องทางชำระเงิน</span>
-                                    <span>เงินสด</span>
-                                </div>
-                                <div class="rec-row">
-                                    <span>รับเงินสด</span>
-                                    <span>100 ฿</span>
-                                </div>
-                                <div class="rec-row">
-                                    <span>เงินทอน</span>
-                                    <span>25 ฿</span>
-                                </div>
-                            </div>
-
-                            <div id="prev-rec-points-box" class="receipt-points-box">
-                                <div>แต้มที่ได้รับบิลนี้: <strong>+3 แต้ม</strong></div>
-                                <div>แต้มสะสมคงเหลือ: <strong>28 แต้ม</strong></div>
-                            </div>
-
-                            <div class="receipt-footer">
-                                <p id="prev-rec-footer-1">ขอบคุณที่ใช้บริการครับ</p>
-                                <small id="prev-rec-footer-2">ใบเสร็จอิเล็กทรอนิกส์จากระบบ POS ร้านมักอาชีวะ</small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- แท็บ 5: ประวัติการแลกของรางวัล -->
-            <div id="admin-tab-redemptions" class="tab-content">
+            <!-- แท็บ 1: ประวัติการแลกของรางวัล -->
+            <div id="admin-tab-redemptions" class="tab-content active">
                 <div class="card-box">
                     <h3><i class="fa-solid fa-ticket"></i> ประวัติการแลกของรางวัลของสมาชิก (ตัดแต้มอัตโนมัติ)</h3>
                     <div class="table-responsive">
@@ -694,7 +319,7 @@
                 </div>
             </div>
 
-            <!-- แท็บ 6: จัดการแบนเนอร์โปรโมชั่น -->
+            <!-- แท็บ 2: จัดการแบนเนอร์โปรโมชั่น -->
             <div id="admin-tab-promotions" class="tab-content">
                 <div class="card-box">
                     <div class="card-header-flex">
@@ -707,7 +332,7 @@
                 </div>
             </div>
 
-            <!-- แท็บ 7: จัดการข้อมูลสมาชิก (CRUD) -->
+            <!-- แท็บ 3: จัดการข้อมูลสมาชิก (CRUD) -->
             <div id="admin-tab-members" class="tab-content">
                 <div class="card-box">
                     <div class="card-header-flex">
@@ -736,7 +361,7 @@
                 </div>
             </div>
 
-            <!-- แท็บ 8: จัดการของรางวัล (CRUD) -->
+            <!-- แท็บ 4: จัดการของรางวัล (CRUD) -->
             <div id="admin-tab-rewards" class="tab-content">
                 <div class="card-box">
                     <div class="card-header-flex">
@@ -752,147 +377,12 @@
     </div>
 
     <!-- ==========================================
-         Modal สรุปออเดอร์ & ใบเสร็จอิเล็กทรอนิกส์ (POS E-Receipt Modal)
-         ========================================== -->
-    <div id="pos-receipt-modal" class="modal hidden" role="dialog" aria-modal="true">
-        <div class="modal-content" style="max-width: 395px;">
-            <div class="modal-header no-print">
-                <h3 id="rec-modal-title"><i class="fa-solid fa-receipt"></i> ใบเสร็จอิเล็กทรอนิกส์ (E-Receipt)</h3>
-                <button type="button" class="close-btn" onclick="closeModal('pos-receipt-modal')" aria-label="ปิด">&times;</button>
-            </div>
-
-            <div id="rec-ereceipt-banner" class="no-print" style="display: none; background: #DCFCE7; color: #166534; padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; margin-bottom: 12px; text-align: center; border: 1px solid #86EFAC;">
-                <i class="fa-solid fa-circle-check"></i> คุณได้รับใบเสร็จอิเล็กทรอนิกส์จากการสั่งซื้อหน้าร้านแล้ว!
-            </div>
-
-            <!-- พื้นที่ใบเสร็จสำหรับสั่งพิมพ์ (Printable Receipt Area) -->
-            <div id="printable-receipt-area" class="receipt-paper">
-                <div class="receipt-header">
-                    <img id="rec-logo-img" src="" alt="โลโก้ร้าน" class="receipt-logo-img" style="display: none;">
-                    <h4 id="rec-shop-name">ร้านมักอาชีวะ (MUG R-CHEWA)</h4>
-                    <p id="rec-shop-subtitle">ใบเสร็จรับเงินอิเล็กทรอนิกส์ / ใบสรุปรายการ</p>
-                    <p id="rec-shop-address" style="font-size: 11.5px; color: #64748B; display: none;"></p>
-                    <small id="rec-bill-no">เลขที่บิล: #0000</small><br>
-                    <small id="rec-datetime">วันที่: -</small>
-                </div>
-
-                <div class="receipt-divider"></div>
-
-                <div class="receipt-customer">
-                    <div><strong>ลูกค้า:</strong> <span id="rec-customer-name">ลูกค้าทั่วไป</span></div>
-                    <div id="rec-member-phone-row" style="display: none;"><strong>เบอร์สมาชิก:</strong> <span id="rec-customer-phone">-</span></div>
-                </div>
-
-                <div class="receipt-divider"></div>
-
-                <table class="receipt-items-table">
-                    <thead>
-                        <tr>
-                            <th style="text-align: left;">รายการ</th>
-                            <th style="text-align: center;">จำนวน</th>
-                            <th style="text-align: right;">รวม</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rec-items-tbody"></tbody>
-                </table>
-
-                <div id="rec-note-row" class="receipt-note" style="display: none;">
-                    <strong>หมายเหตุ:</strong> <span id="rec-note-text">-</span>
-                </div>
-
-                <div class="receipt-divider"></div>
-
-                <div class="receipt-totals">
-                    <div class="rec-row rec-grand-total">
-                        <span>ยอดรวมสุทธิ</span>
-                        <span id="rec-total-amount">0 ฿</span>
-                    </div>
-                    <div class="rec-row">
-                        <span>ช่องทางชำระเงิน</span>
-                        <span id="rec-pay-method">เงินสด</span>
-                    </div>
-                    <div class="rec-row" id="rec-cash-row">
-                        <span>รับเงินสด</span>
-                        <span id="rec-cash-received">0 ฿</span>
-                    </div>
-                    <div class="rec-row" id="rec-change-row">
-                        <span>เงินทอน</span>
-                        <span id="rec-change-amount">0 ฿</span>
-                    </div>
-                </div>
-
-                <div id="rec-points-box" class="receipt-points-box" style="display: none;">
-                    <div>แต้มที่ได้รับบิลนี้: <strong id="rec-points-earned">+0 แต้ม</strong></div>
-                    <div id="rec-points-balance-row">แต้มสะสมคงเหลือปัจจุบัน: <strong id="rec-points-balance">0 แต้ม</strong></div>
-                </div>
-
-                <div class="receipt-footer">
-                    <p id="rec-footer-1">ขอบคุณที่ใช้บริการครับ</p>
-                    <small id="rec-footer-2">ใบเสร็จอิเล็กทรอนิกส์จากระบบ POS ร้านมักอาชีวะ</small>
-                </div>
-            </div>
-
-            <div class="no-print" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px;">
-                <button type="button" class="btn btn-primary" onclick="printPOSReceipt()">
-                    <i class="fa-solid fa-print"></i> ปริ้น / บันทึก PDF
-                </button>
-                <button type="button" class="btn btn-outline" onclick="closeModal('pos-receipt-modal')">
-                    ปิดหน้าต่าง
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ==========================================
-         Modal เพิ่ม/แก้ไขเมนูสินค้าของร้าน (Cafe Menu CRUD)
-         ========================================== -->
-    <div id="product-modal" class="modal hidden" role="dialog" aria-modal="true">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3 id="product-modal-title">เพิ่มเมนูใหม่</h3>
-                <button type="button" class="close-btn" onclick="closeModal('product-modal')" aria-label="ปิด">&times;</button>
-            </div>
-            <form id="product-form" onsubmit="saveProduct(event)">
-                <input type="hidden" id="edit-product-id">
-                <div class="form-group">
-                    <label for="modal-prod-name">ชื่อเมนู</label>
-                    <input type="text" id="modal-prod-name" placeholder="เช่น ลาเต้เย็น" required>
-                </div>
-                <div class="form-group">
-                    <label for="modal-prod-category">หมวดหมู่เมนู</label>
-                    <input type="text" id="modal-prod-category" list="product-categories-list" placeholder="เลือกหรือพิมพ์หมวดหมู่ เช่น กาแฟ, ชา, นม/โกโก้, ขนม" required>
-                    <datalist id="product-categories-list">
-                        <option value="กาแฟ">
-                        <option value="ชา">
-                        <option value="นม/โกโก้">
-                        <option value="อิตาเลียนโซดา">
-                        <option value="ขนม/เบเกอรี่">
-                        <option value="ท็อปปิ้ง">
-                    </datalist>
-                </div>
-                <div class="form-group">
-                    <label for="modal-prod-price">ราคาขาย (บาท)</label>
-                    <input type="number" id="modal-prod-price" min="0" step="1" placeholder="เช่น 35" required>
-                </div>
-                <div class="form-group">
-                    <label for="modal-prod-available">สถานะการขายหน้าร้าน</label>
-                    <select id="modal-prod-available">
-                        <option value="1">พร้อมขาย (แสดงปุ่มหน้า POS)</option>
-                        <option value="0">สินค้าหมดชั่วคราว (ซ่อนจากหน้า POS)</option>
-                    </select>
-                </div>
-                <button type="submit" id="btn-save-product" class="btn btn-primary btn-block">บันทึกเมนู</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- ==========================================
          Modal ดูรายละเอียดของรางวัล (Reward Detail Modal)
          ========================================== -->
     <div id="reward-detail-modal" class="modal hidden" role="dialog" aria-modal="true">
         <div class="modal-content" style="max-width: 440px; padding: 0; overflow: hidden;">
             <div style="position: relative;">
-               <img id="rew-detail-img" src="" alt="รูปของรางวัล" style="width: 100%; aspect-ratio: 1 / 1; height: auto; object-fit: cover; display: block; background: #F1F5F9;">
+                <img id="rew-detail-img" src="" alt="รูปของรางวัล" style="width: 100%; aspect-ratio: 1 / 1; height: auto; object-fit: cover; display: block; background: #F1F5F9;">
                 <button type="button" onclick="closeModal('reward-detail-modal')" aria-label="ปิด"
                     style="position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%; border: none; background: rgba(15, 23, 42, 0.65); color: #FFFFFF; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center;">
                     &times;
@@ -928,6 +418,7 @@
             </div>
         </div>
     </div>
+
     <!-- ==========================================
          Modal ขยายบาร์โค้ดรหัสสมาชิก (Barcode Zoom)
          ========================================== -->
@@ -1079,7 +570,7 @@
                     <div id="promo-dropzone" class="image-dropzone">
                         <i class="fa-solid fa-cloud-arrow-up"></i>
                         <p>ลากไฟล์รูปภาพมาวางที่นี่ หรือ <strong>คลิกเพื่อเลือกไฟล์</strong></p>
-                       <small>รองรับ JPG, PNG, WEBP ขนาด 1024×1024 px (ปรับขนาดอัตโนมัติ)</small>
+                        <small>รองรับ JPG, PNG, WEBP ขนาด 1024×1024 px (ปรับขนาดอัตโนมัติ)</small>
                         <input type="file" id="promo-file-input" accept="image/*" style="display: none;">
                     </div>
                     <div id="promo-preview-box" class="dropzone-preview-box" style="display: none;">
@@ -1186,7 +677,8 @@
             </form>
         </div>
     </div>
-<!-- ==========================================
+
+    <!-- ==========================================
          Modal แสดงตั๋วหลักฐานการแลกของรางวัล (Ticket Modal)
          ========================================== -->
     <div id="ticket-modal" class="modal hidden" role="dialog" aria-modal="true">
@@ -1212,6 +704,7 @@
             <button type="button" class="btn btn-primary btn-block" onclick="closeModal('ticket-modal')">ปิดหน้าต่าง</button>
         </div>
     </div>
+
     <!-- ==========================================
          Modal ยืนยันการแลกของรางวัล (Custom Confirm Modal)
          ========================================== -->
@@ -1246,6 +739,7 @@
             </div>
         </div>
     </div>
+
     <!-- Custom JavaScript -->
     <script src="app.js"></script>
 </body>

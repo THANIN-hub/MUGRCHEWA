@@ -1,5 +1,5 @@
 /* ==========================================================
-   ระบบ POS คาเฟ่ & สะสมแต้มสมาชิกดิจิทัล ร้านมักอาชีวะ
+   ระบบสะสมแต้มสมาชิกดิจิทัล ร้านมักอาชีวะ
    app.js - Realtime Sync (Supabase Realtime + Cross-Tab Sync)
    ========================================================== */
 
@@ -21,32 +21,11 @@ const syncChannel = 'BroadcastChannel' in window ? new BroadcastChannel('mug_rch
 
 const DEFAULT_DB = {
     settings: {
-        bahtPerPoint: 20,
-        receipt: {
-            logo: '',
-            shopName: 'ร้านมักอาชีวะ (MUG R-CHEWA)',
-            subtitle: 'ใบเสร็จรับเงินอิเล็กทรอนิกส์ / ใบสรุปรายการ',
-            address: 'วิทยาลัยอาชีวศึกษามหาสารคาม | เปิดบริการ 07:30 - 17:00 น.',
-            footer1: 'ขอบคุณที่ใช้บริการครับ',
-            footer2: 'ใบเสร็จอิเล็กทรอนิกส์จากระบบ POS ร้านมักอาชีวะ',
-            showPoints: true
-        }
+        bahtPerPoint: 20
     },
     users: [
         { id: 'admin-1', phone: 'admin', fullname: 'ผู้ดูแลร้านมักอาชีวะ', password: '1234', role: 'admin', points: 0, totalEarned: 0 },
         { id: 'mem-1', phone: '0812345678', fullname: 'นายกิตติพงษ์ รักเรียน', password: '1234', role: 'member', points: 25, totalEarned: 85 }
-    ],
-    products: [
-        { id: 'p-1', name: 'เอสเพรสโซ่เย็น', category: 'กาแฟ', price: 45, available: 1 },
-        { id: 'p-2', name: 'ลาเต้เย็น', category: 'กาแฟ', price: 50, available: 1 },
-        { id: 'p-3', name: 'อเมริกาโน่เย็น', category: 'กาแฟ', price: 40, available: 1 },
-        { id: 'p-4', name: 'ชาไทยเย็น', category: 'ชา', price: 40, available: 1 },
-        { id: 'p-5', name: 'ชาเขียวมัทฉะเย็น', category: 'ชา', price: 45, available: 1 },
-        { id: 'p-6', name: 'โกโก้เข้มข้น', category: 'นม/โกโก้', price: 40, available: 1 },
-        { id: 'p-7', name: 'นมสดคาราเมล', category: 'นม/โกโก้', price: 45, available: 1 },
-        { id: 'p-8', name: 'แดงมะนาวโซดา', category: 'อิตาเลียนโซดา', price: 35, available: 1 },
-        { id: 'p-9', name: 'ขนมปังปิ้งเนยนม', category: 'ขนม/เบเกอรี่', price: 25, available: 1 },
-        { id: 'p-10', name: 'ครัวซองต์เนยสด', category: 'ขนม/เบเกอรี่', price: 45, available: 1 }
     ],
     rewards: [
         {
@@ -84,18 +63,13 @@ const DEFAULT_DB = {
             active: 1
         }
     ],
-    orders: [],
     redemptions: [],
     auditLogs: []
 };
 
 let db = loadLocalDB();
 let currentUser = null;
-let posCart = [];
-let posCategory = 'ทั้งหมด';
-let posPaymentMethod = 'cash';
 let rewardFilter = 'all';
-let reportPeriod = 'today';
 let currentPromoSlide = 0;
 let promoInterval = null;
 let realtimeSubscription = null;
@@ -158,21 +132,16 @@ function handleIncomingRealtimeSync(eventPayload = null) {
         }
     } else {
         initMemberDashboard(true);
-        if (eventPayload?.type === 'NEW_ORDER' && String(eventPayload.order?.userId) === String(currentUser.id)) {
-            openReceiptModal(eventPayload.order, true);
-        }
     }
 }
 
 async function syncFromSupabase(silent = true) {
     if (!supabaseClient) return;
     try {
-        const [usersRes, prodsRes, rewsRes, promosRes, ordersRes, redemsRes, settingsRes] = await Promise.all([
+        const [usersRes, rewsRes, promosRes, redemsRes, settingsRes] = await Promise.all([
             supabaseClient.from('users').select('*'),
-            supabaseClient.from('products').select('*').order('id', { ascending: true }),
             supabaseClient.from('rewards').select('*').order('id', { ascending: true }),
             supabaseClient.from('promotions').select('*').order('id', { ascending: false }),
-            supabaseClient.from('orders').select('*').order('created_at', { ascending: false }),
             supabaseClient.from('redemptions').select('*, users(full_name, student_id, username), rewards(name, image)').order('created_at', { ascending: false }),
             supabaseClient.from('settings').select('*')
         ]);
@@ -186,15 +155,6 @@ async function syncFromSupabase(silent = true) {
                 role: u.role,
                 points: Number(u.points || 0),
                 totalEarned: Number(u.points || 0)
-            }));
-        }
-        if (prodsRes.data && prodsRes.data.length > 0) {
-            db.products = prodsRes.data.map(p => ({
-                id: String(p.id),
-                name: p.name,
-                category: p.category,
-                price: Number(p.price),
-                available: p.is_available ? 1 : 0
             }));
         }
         if (rewsRes.data && rewsRes.data.length > 0) {
@@ -217,23 +177,6 @@ async function syncFromSupabase(silent = true) {
                 active: p.is_active ? 1 : 0
             }));
         }
-        if (ordersRes.data) {
-            db.orders = ordersRes.data.map(o => ({
-                billNo: o.bill_no,
-                userId: o.user_id ? String(o.user_id) : null,
-                customerName: o.customer_name,
-                customerPhone: o.customer_phone || '',
-                items: o.items || [],
-                note: o.note || '',
-                totalAmount: Number(o.total_amount),
-                paymentMethod: o.payment_method,
-                cashReceived: Number(o.cash_received),
-                changeAmount: Number(o.change_amount),
-                pointsEarned: Number(o.points_earned),
-                pointsBalanceAfter: Number(o.points_balance_after),
-                createdAt: o.created_at
-            }));
-        }
         if (redemsRes.data) {
             db.redemptions = redemsRes.data.map(r => ({
                 id: 'RED-' + r.id,
@@ -252,10 +195,6 @@ async function syncFromSupabase(silent = true) {
         if (settingsRes.data) {
             const bpp = settingsRes.data.find(s => s.setting_key === 'baht_per_point');
             if (bpp) db.settings.bahtPerPoint = Number(bpp.setting_value) || 20;
-            const recCfg = settingsRes.data.find(s => s.setting_key === 'receipt_config');
-            if (recCfg) {
-                try { db.settings.receipt = { ...db.settings.receipt, ...JSON.parse(recCfg.setting_value) }; } catch (e) {}
-            }
         }
 
         localStorage.setItem(DB_KEY, JSON.stringify(db));
@@ -281,13 +220,6 @@ function startSupabaseRealtime() {
             if (currentUser?.role === 'admin' && payload.table === 'redemptions' && payload.eventType === 'INSERT') {
                 const latest = db.redemptions[0];
                 if (latest) triggerAdminRedeemAlert(latest);
-            }
-
-            if (currentUser?.role === 'member' && payload.table === 'orders' && payload.eventType === 'INSERT') {
-                if (String(payload.new?.user_id) === String(currentUser.id)) {
-                    const latestOrder = db.orders.find(o => o.billNo === payload.new.bill_no);
-                    if (latestOrder) openReceiptModal(latestOrder, true);
-                }
             }
         })
         .subscribe();
@@ -399,7 +331,7 @@ function loginSuccess(user, silent = false) {
     document.getElementById('main-app').classList.remove('hidden');
 
     document.getElementById('nav-user-name').textContent = user.fullname;
-    document.getElementById('nav-user-role').textContent = user.role === 'admin' ? 'ผู้ดูแลร้าน / POS' : 'สมาชิก';
+    document.getElementById('nav-user-role').textContent = user.role === 'admin' ? 'ผู้ดูแลร้าน' : 'สมาชิก';
 
     const mobileMenuBtn = document.getElementById('mobile-member-menu-btn');
     if (mobileMenuBtn) {
@@ -577,7 +509,6 @@ function initMemberDashboard(isRealtimeUpdate = false) {
 
     renderMemberPromos();
     renderMemberRewards();
-    renderMemberEarnHistory();
     renderMemberRedeemHistory();
 }
 
@@ -662,7 +593,7 @@ async function switchMemberTab(tabName, btnEl) {
     document.querySelectorAll('#member-dashboard .tab-content').forEach(c => c.classList.remove('active'));
     document.getElementById(`mem-tab-${tabName}`).classList.add('active');
 
-    if ((tabName === 'earn-history' || tabName === 'redeem-history') && supabaseClient) {
+    if (tabName === 'redeem-history' && supabaseClient) {
         await syncFromSupabase(true);
     }
 }
@@ -902,41 +833,6 @@ function openTicketModal(record) {
     modal.classList.remove('hidden');
 }
 
-function renderMemberEarnHistory() {
-    const tbody = document.getElementById('mem-earn-tbody');
-    if (!tbody || !currentUser) return;
-
-    const myOrders = db.orders.filter(o =>
-        (o.userId && String(o.userId) === String(currentUser.id)) ||
-        (o.customerPhone && String(o.customerPhone).trim() === String(currentUser.phone).trim())
-    );
-
-    if (myOrders.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 20px; color:var(--text-muted);">ยังไม่มีประวัติการซื้อสินค้า</td></tr>`;
-        return;
-    }
-
-    tbody.innerHTML = myOrders.map(o => {
-        const itemsSummary = Array.isArray(o.items) && o.items.length > 0
-            ? o.items.map(i => `${i.name} x${i.qty}`).join(', ')
-            : 'รายการสั่งซื้อหน้าร้าน';
-        return `
-            <tr>
-                <td data-label="เลขที่บิล"><strong>#${o.billNo}</strong></td>
-                <td data-label="วัน-เวลา">${formatDateTime(o.createdAt)}</td>
-                <td data-label="รายการที่สั่ง">${itemsSummary} ${o.note ? `<br><small class="text-muted">หมายเหตุ: ${o.note}</small>` : ''}</td>
-                <td data-label="ยอดซื้อ">${Number(o.totalAmount || 0).toLocaleString()} ฿</td>
-                <td data-label="แต้มที่ได้รับ"><strong style="color: var(--success-green);">+${o.pointsEarned || 0} แต้ม</strong></td>
-                <td data-label="ใบเสร็จ">
-                    <button type="button" class="btn btn-outline-sm" onclick="openReceiptByBill('${o.billNo}')">
-                        <i class="fa-solid fa-receipt"></i> ดูใบเสร็จ
-                    </button>
-                </td>
-            </tr>
-        `;
-    }).join('');
-}
-
 function renderMemberRedeemHistory() {
     const tbody = document.getElementById('mem-redeem-tbody');
     const myRedemptions = db.redemptions.filter(r => String(r.userId) === String(currentUser.id));
@@ -1010,20 +906,10 @@ async function saveMemberProfile(event) {
 }
 
 // ==========================================
-// 5. ระบบสำหรับผู้ดูแลร้าน & หน้าขาย POS (Admin View)
+// 5. ระบบสำหรับผู้ดูแลร้าน (Admin View)
 // ==========================================
-function initAdminDashboard(isRealtimeUpdate = false) {
+function initAdminDashboard() {
     updateAdminKPIs();
-    document.getElementById('setting-baht-per-point').value = db.settings.bahtPerPoint;
-    document.getElementById('pos-current-rate-label').textContent = db.settings.bahtPerPoint;
-
-    populatePOSMemberDatalist();
-    renderPOSCategories();
-    renderPOSMenuGrid();
-    renderPOSCart();
-    renderAdminProducts();
-    renderAdminReports();
-    if (!isRealtimeUpdate) loadReceiptSettingsForm();
     renderAdminRedemptions();
     renderAdminPromotions();
     renderAdminMembers();
@@ -1032,13 +918,11 @@ function initAdminDashboard(isRealtimeUpdate = false) {
 
 function updateAdminKPIs() {
     const members = db.users.filter(u => u.role === 'member');
-    const totalPoints = db.orders.reduce((sum, o) => sum + (o.pointsEarned || 0), 0);
-    const totalSales = db.orders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+    const totalPoints = members.reduce((sum, u) => sum + (Number(u.points) || 0), 0);
 
     document.getElementById('stat-total-members').textContent = members.length.toLocaleString();
     document.getElementById('stat-total-points').textContent = totalPoints.toLocaleString();
     document.getElementById('stat-total-redemptions').textContent = db.redemptions.length.toLocaleString();
-    document.getElementById('stat-total-sales').textContent = totalSales.toLocaleString();
 }
 
 function switchAdminTab(tabName, btnEl) {
@@ -1046,678 +930,6 @@ function switchAdminTab(tabName, btnEl) {
     if (btnEl) btnEl.classList.add('active');
     document.querySelectorAll('#admin-dashboard .tab-content').forEach(c => c.classList.remove('active'));
     document.getElementById(`admin-tab-${tabName}`).classList.add('active');
-
-    if (tabName === 'reports') renderAdminReports();
-    if (tabName === 'receipt-settings') loadReceiptSettingsForm();
-}
-
-async function handleUpdateRate(event) {
-    event.preventDefault();
-    const val = parseInt(document.getElementById('setting-baht-per-point').value, 10);
-    if (!val || val < 1) return;
-    db.settings.bahtPerPoint = val;
-
-    if (supabaseClient) {
-        await supabaseClient.from('settings').upsert({ setting_key: 'baht_per_point', setting_value: String(val) });
-    }
-
-    saveDB();
-    document.getElementById('pos-current-rate-label').textContent = val;
-    renderPOSCart();
-    showToast(`อัปเดตอัตราคำนวณแต้มเป็นทุก ${val} บาท = 1 แต้ม`);
-}
-
-function renderPOSCategories() {
-    const bar = document.getElementById('pos-category-tabs');
-    const availableProducts = db.products.filter(p => Number(p.available) === 1);
-    const categories = ['ทั้งหมด', ...new Set(availableProducts.map(p => p.category))];
-    if (!categories.includes(posCategory)) posCategory = 'ทั้งหมด';
-
-    bar.innerHTML = categories.map(cat => `
-        <button type="button" class="pos-cat-btn ${posCategory === cat ? 'active' : ''}" onclick="selectPOSCategory('${cat}')">${cat}</button>
-    `).join('');
-}
-
-function selectPOSCategory(cat) {
-    posCategory = cat;
-    renderPOSCategories();
-    renderPOSMenuGrid();
-}
-
-function renderPOSMenuGrid() {
-    const grid = document.getElementById('pos-menu-grid');
-    let list = db.products.filter(p => Number(p.available) === 1);
-    if (posCategory !== 'ทั้งหมด') list = list.filter(p => p.category === posCategory);
-
-    if (list.length === 0) {
-        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:24px; color:var(--text-muted);">ไม่มีรายการเมนูพร้อมขายในหมวดหมู่นี้</div>`;
-        return;
-    }
-
-    grid.innerHTML = list.map(p => {
-        const inCart = posCart.find(c => String(c.productId) === String(p.id));
-        return `
-            <button type="button" class="pos-menu-btn ${inCart ? 'in-cart' : ''}" onclick="addToPOSCart('${p.id}')">
-                ${inCart ? `<span class="pos-menu-qty-badge">${inCart.qty}</span>` : ''}
-                <span class="pos-menu-cat-tag">${p.category}</span>
-                <span class="pos-menu-name">${p.name}</span>
-                <span class="pos-menu-price">${p.price} ฿</span>
-            </button>
-        `;
-    }).join('');
-}
-
-function addToPOSCart(productId) {
-    const prod = db.products.find(p => String(p.id) === String(productId));
-    if (!prod) return;
-
-    const existing = posCart.find(c => String(c.productId) === String(productId));
-    if (existing) existing.qty += 1;
-    else posCart.push({ productId: prod.id, name: prod.name, price: Number(prod.price), qty: 1 });
-
-    renderPOSMenuGrid();
-    renderPOSCart();
-}
-
-function updatePOSCartQty(productId, delta) {
-    const idx = posCart.findIndex(c => String(c.productId) === String(productId));
-    if (idx === -1) return;
-    posCart[idx].qty += delta;
-    if (posCart[idx].qty <= 0) posCart.splice(idx, 1);
-    renderPOSMenuGrid();
-    renderPOSCart();
-}
-
-function clearPOSCart() {
-    posCart = [];
-    document.getElementById('pos-note').value = '';
-    document.getElementById('pos-cash-received').value = '';
-    clearPOSMember();
-    renderPOSMenuGrid();
-    renderPOSCart();
-}
-
-function populatePOSMemberDatalist() {
-    const dl = document.getElementById('pos-members-datalist');
-    const members = db.users.filter(u => u.role === 'member');
-    dl.innerHTML = members.map(m => `<option value="${m.phone}">${m.fullname} (แต้ม: ${m.points})</option>`).join('');
-}
-
-function handlePOSMemberSearch() {
-    const query = document.getElementById('pos-member-search').value.trim();
-    const hiddenId = document.getElementById('pos-selected-user-id');
-    const statusBox = document.getElementById('pos-member-status');
-
-    if (!query) {
-        hiddenId.value = '';
-        statusBox.innerHTML = '';
-        renderPOSCart();
-        return;
-    }
-
-    const found = db.users.find(u => u.role === 'member' && (u.phone === query || u.fullname === query));
-    if (found) {
-        hiddenId.value = String(found.id);
-        statusBox.innerHTML = `
-            <span style="display:inline-flex; align-items:center; gap:6px; background:#DCFCE7; color:#166534; padding:4px 10px; border-radius:8px; font-size:12.5px; font-weight:600;">
-                <i class="fa-solid fa-circle-check"></i> สมาชิก: ${found.fullname} (คงเหลือ ${found.points} แต้ม)
-            </span>
-        `;
-    } else {
-        hiddenId.value = '';
-        statusBox.innerHTML = `<small style="color: var(--text-muted);">ไม่พบสมาชิกตรงกัน (หากทำรายการต่อจะเป็นลูกค้าทั่วไปไม่ได้รับแต้ม)</small>`;
-    }
-    renderPOSCart();
-}
-
-function handlePOSBarcodeKeydown(event) {
-    if (event.key === 'Enter') {
-        event.preventDefault();
-        handlePOSMemberSearch();
-    }
-}
-
-function clearPOSMember() {
-    document.getElementById('pos-member-search').value = '';
-    document.getElementById('pos-selected-user-id').value = '';
-    document.getElementById('pos-member-status').innerHTML = '';
-    renderPOSCart();
-}
-
-function renderPOSCart() {
-    const container = document.getElementById('pos-cart-items');
-    if (posCart.length === 0) {
-        container.innerHTML = `
-            <div class="pos-empty-cart">
-                <i class="fa-solid fa-hand-pointer"></i>
-                <p>คลิกเลือกเมนูทางฝั่งซ้ายเพื่อเพิ่มรายการสั่งซื้อ</p>
-            </div>
-        `;
-    } else {
-        container.innerHTML = posCart.map(item => `
-            <div class="pos-cart-row">
-                <div class="pos-cart-info">
-                    <strong>${item.name}</strong>
-                    <small>${item.price} ฿ / รายการ</small>
-                </div>
-                <div class="pos-qty-controls">
-                    <button type="button" class="btn-qty" onclick="updatePOSCartQty('${item.productId}', -1)">-</button>
-                    <span class="pos-qty-val">${item.qty}</span>
-                    <button type="button" class="btn-qty" onclick="updatePOSCartQty('${item.productId}', 1)">+</button>
-                </div>
-                <div class="pos-row-subtotal">${(item.price * item.qty).toLocaleString()} ฿</div>
-            </div>
-        `).join('');
-    }
-
-    const totalQty = posCart.reduce((s, i) => s + i.qty, 0);
-    const totalAmount = posCart.reduce((s, i) => s + (i.price * i.qty), 0);
-    const hasMember = Boolean(document.getElementById('pos-selected-user-id').value);
-    const pointsEarned = hasMember ? Math.floor(totalAmount / db.settings.bahtPerPoint) : 0;
-
-    document.getElementById('pos-total-qty').textContent = `${totalQty} รายการ`;
-    document.getElementById('pos-total-amount').textContent = `${totalAmount.toLocaleString()} ฿`;
-    document.getElementById('pos-preview-points').textContent = hasMember ? `${pointsEarned} แต้ม` : '0 แต้ม (ลูกค้าทั่วไป)';
-    calculatePOSChange();
-}
-
-function setPaymentMethod(method) {
-    posPaymentMethod = method;
-    document.getElementById('pay-method-cash').classList.toggle('active', method === 'cash');
-    document.getElementById('pay-method-transfer').classList.toggle('active', method === 'transfer');
-    document.getElementById('pos-cash-section').classList.toggle('hidden', method !== 'cash');
-    document.getElementById('pos-transfer-section').classList.toggle('hidden', method !== 'transfer');
-}
-
-function setExactCash() {
-    const totalAmount = posCart.reduce((s, i) => s + (i.price * i.qty), 0);
-    document.getElementById('pos-cash-received').value = totalAmount;
-    calculatePOSChange();
-}
-
-function addCashReceived(amount) {
-    const input = document.getElementById('pos-cash-received');
-    input.value = (Number(input.value) || 0) + amount;
-    calculatePOSChange();
-}
-
-function calculatePOSChange() {
-    const totalAmount = posCart.reduce((s, i) => s + (i.price * i.qty), 0);
-    const receivedVal = document.getElementById('pos-cash-received').value;
-    const received = receivedVal === '' ? totalAmount : Number(receivedVal);
-    const change = Math.max(0, received - totalAmount);
-    document.getElementById('pos-change-amount').textContent = `${change.toLocaleString()} ฿`;
-}
-
-async function handleCheckoutPOS() {
-    if (posCart.length === 0) return showToast('กรุณาเลือกเมนูสินค้าอย่างน้อย 1 รายการ');
-
-    const totalAmount = posCart.reduce((s, i) => s + (i.price * i.qty), 0);
-    let cashReceived = totalAmount;
-    let changeAmount = 0;
-
-    if (posPaymentMethod === 'cash') {
-        const rawCash = document.getElementById('pos-cash-received').value;
-        cashReceived = rawCash === '' ? totalAmount : Number(rawCash);
-        if (cashReceived < totalAmount) return showToast('จำนวนเงินสดที่รับมาน้อยกว่ายอดรวมบิล');
-        changeAmount = cashReceived - totalAmount;
-    }
-
-    const memberId = document.getElementById('pos-selected-user-id').value;
-    const member = memberId ? db.users.find(u => String(u.id) === String(memberId)) : null;
-    const pointsEarned = member ? Math.floor(totalAmount / db.settings.bahtPerPoint) : 0;
-    const note = document.getElementById('pos-note').value.trim();
-
-    let newBalance = 0;
-    if (member) {
-        member.points += pointsEarned;
-        member.totalEarned = (member.totalEarned || 0) + pointsEarned;
-        newBalance = member.points;
-    }
-
-    const billNo = String(db.orders.length + 1).padStart(4, '0');
-    const order = {
-        billNo,
-        userId: member ? member.id : null,
-        customerName: member ? member.fullname : 'ลูกค้าทั่วไป',
-        customerPhone: member ? member.phone : '',
-        items: JSON.parse(JSON.stringify(posCart)),
-        note,
-        totalAmount,
-        paymentMethod: posPaymentMethod,
-        cashReceived,
-        changeAmount,
-        pointsEarned,
-        pointsBalanceAfter: newBalance,
-        createdAt: new Date().toISOString()
-    };
-
-    if (supabaseClient) {
-        if (member) {
-            await supabaseClient.from('users').update({ points: member.points }).eq('id', member.id);
-            await supabaseClient.from('point_history').insert([{
-                user_id: member.id,
-                amount: totalAmount,
-                points_earned: pointsEarned,
-                note: `บิล #${billNo}${note ? ' - ' + note : ''}`
-            }]);
-        }
-        await supabaseClient.from('orders').insert([{
-            bill_no: billNo,
-            user_id: member ? member.id : null,
-            customer_name: order.customerName,
-            customer_phone: order.customerPhone,
-            items: order.items,
-            note,
-            total_amount: totalAmount,
-            payment_method: posPaymentMethod,
-            cash_received: cashReceived,
-            change_amount: changeAmount,
-            points_earned: pointsEarned,
-            points_balance_after: newBalance
-        }]);
-    }
-
-    db.orders.unshift(order);
-    saveDB({ type: 'NEW_ORDER', order });
-
-    clearPOSCart();
-    updateAdminKPIs();
-    populatePOSMemberDatalist();
-    renderAdminMembers();
-    renderAdminReports();
-
-    openReceiptModal(order, false);
-    showToast(`บันทึกบิล #${billNo} เรียบร้อยแล้ว`);
-}
-
-function openReceiptByBill(billNo) {
-    const order = db.orders.find(o => o.billNo === billNo);
-    if (order) openReceiptModal(order, true);
-}
-
-function openReceiptModal(order, isMemberView = false) {
-    const cfg = db.settings.receipt;
-    document.getElementById('rec-ereceipt-banner').style.display = isMemberView ? 'block' : 'none';
-
-    const logoEl = document.getElementById('rec-logo-img');
-    if (cfg.logo) {
-        logoEl.src = cfg.logo;
-        logoEl.style.display = 'block';
-    } else {
-        logoEl.style.display = 'none';
-    }
-
-    document.getElementById('rec-shop-name').textContent = cfg.shopName;
-    document.getElementById('rec-shop-subtitle').textContent = cfg.subtitle;
-
-    const addrEl = document.getElementById('rec-shop-address');
-    if (cfg.address) {
-        addrEl.textContent = cfg.address;
-        addrEl.style.display = 'block';
-    } else {
-        addrEl.style.display = 'none';
-    }
-
-    document.getElementById('rec-bill-no').textContent = `เลขที่บิล: #${order.billNo}`;
-    document.getElementById('rec-datetime').textContent = `วันที่: ${formatDateTime(order.createdAt)}`;
-    document.getElementById('rec-customer-name').textContent = order.customerName;
-
-    const phoneRow = document.getElementById('rec-member-phone-row');
-    if (order.customerPhone) {
-        document.getElementById('rec-customer-phone').textContent = order.customerPhone;
-        phoneRow.style.display = 'block';
-    } else {
-        phoneRow.style.display = 'none';
-    }
-
-    document.getElementById('rec-items-tbody').innerHTML = order.items.map(i => `
-        <tr>
-            <td>${i.name}</td>
-            <td style="text-align: center;">x${i.qty}</td>
-            <td style="text-align: right;">${(i.price * i.qty).toLocaleString()} ฿</td>
-        </tr>
-    `).join('');
-
-    const noteRow = document.getElementById('rec-note-row');
-    if (order.note) {
-        document.getElementById('rec-note-text').textContent = order.note;
-        noteRow.style.display = 'block';
-    } else {
-        noteRow.style.display = 'none';
-    }
-
-    document.getElementById('rec-total-amount').textContent = `${order.totalAmount.toLocaleString()} ฿`;
-    document.getElementById('rec-pay-method').textContent = order.paymentMethod === 'cash' ? 'เงินสด' : 'โอน / สแกน QR';
-
-    const cashRow = document.getElementById('rec-cash-row');
-    const changeRow = document.getElementById('rec-change-row');
-    if (order.paymentMethod === 'cash') {
-        cashRow.style.display = 'flex';
-        changeRow.style.display = 'flex';
-        document.getElementById('rec-cash-received').textContent = `${order.cashReceived.toLocaleString()} ฿`;
-        document.getElementById('rec-change-amount').textContent = `${order.changeAmount.toLocaleString()} ฿`;
-    } else {
-        cashRow.style.display = 'none';
-        changeRow.style.display = 'none';
-    }
-
-    const pointsBox = document.getElementById('rec-points-box');
-    if (cfg.showPoints && order.userId) {
-        pointsBox.style.display = 'block';
-        document.getElementById('rec-points-earned').textContent = `+${order.pointsEarned} แต้ม`;
-        document.getElementById('rec-points-balance').textContent = `${order.pointsBalanceAfter} แต้ม`;
-    } else {
-        pointsBox.style.display = 'none';
-    }
-
-    document.getElementById('rec-footer-1').textContent = cfg.footer1;
-    document.getElementById('rec-footer-2').textContent = cfg.footer2;
-    document.getElementById('pos-receipt-modal').classList.remove('hidden');
-}
-
-function printPOSReceipt() {
-    window.print();
-}
-
-// --- จัดการเมนูสินค้า ---
-function renderAdminProducts() {
-    const tbody = document.getElementById('admin-products-tbody');
-    const keyword = (document.getElementById('product-search')?.value || '').trim().toLowerCase();
-    const list = db.products.filter(p => p.name.toLowerCase().includes(keyword) || p.category.toLowerCase().includes(keyword));
-
-    if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">ไม่พบรายการเมนู</td></tr>`;
-        return;
-    }
-
-    tbody.innerHTML = list.map(p => `
-        <tr>
-            <td><strong>${p.name}</strong></td>
-            <td>${p.category}</td>
-            <td>${Number(p.price).toLocaleString()} ฿</td>
-            <td>
-                <span class="status-pill ${Number(p.available) === 1 ? 'status-approved' : 'status-rejected'}">
-                    ${Number(p.available) === 1 ? 'พร้อมขาย' : 'สินค้าหมด'}
-                </span>
-            </td>
-            <td>
-                <button type="button" class="btn btn-outline-sm" onclick="openProductModal('${p.id}')"><i class="fa-solid fa-pen"></i> แก้ไข</button>
-                <button type="button" class="btn btn-danger" onclick="deleteProduct('${p.id}')"><i class="fa-solid fa-trash"></i></button>
-            </td>
-        </tr>
-    `).join('');
-}
-
-function openProductModal(productId = null) {
-    document.getElementById('product-form').reset();
-    document.getElementById('edit-product-id').value = productId || '';
-    if (productId) {
-        const p = db.products.find(item => String(item.id) === String(productId));
-        if (!p) return;
-        document.getElementById('product-modal-title').textContent = 'แก้ไขเมนูสินค้า';
-        document.getElementById('modal-prod-name').value = p.name;
-        document.getElementById('modal-prod-category').value = p.category;
-        document.getElementById('modal-prod-price').value = p.price;
-        document.getElementById('modal-prod-available').value = String(p.available);
-    } else {
-        document.getElementById('product-modal-title').textContent = 'เพิ่มเมนูใหม่';
-        document.getElementById('modal-prod-available').value = '1';
-    }
-    document.getElementById('product-modal').classList.remove('hidden');
-}
-
-async function saveProduct(event) {
-    event.preventDefault();
-    const id = document.getElementById('edit-product-id').value;
-    const name = document.getElementById('modal-prod-name').value.trim();
-    const category = document.getElementById('modal-prod-category').value.trim();
-    const price = Number(document.getElementById('modal-prod-price').value);
-    const available = Number(document.getElementById('modal-prod-available').value);
-
-    if (id) {
-        const prod = db.products.find(p => String(p.id) === String(id));
-        if (prod) Object.assign(prod, { name, category, price, available });
-        if (supabaseClient) {
-            await supabaseClient.from('products').update({ name, category, price, is_available: available === 1 }).eq('id', id);
-        }
-    } else {
-        let newId = 'p-' + Date.now();
-        if (supabaseClient) {
-            const { data } = await supabaseClient.from('products').insert([{ name, category, price, is_available: available === 1 }]).select().single();
-            if (data) newId = String(data.id);
-        }
-        db.products.push({ id: newId, name, category, price, available });
-    }
-
-    saveDB();
-    closeModal('product-modal');
-    renderPOSCategories();
-    renderPOSMenuGrid();
-    renderAdminProducts();
-    showToast('บันทึกข้อมูลเมนูเรียบร้อยแล้ว');
-}
-
-async function deleteProduct(productId) {
-    if (!confirm('ยืนยันลบเมนูนี้ออกจากระบบ?')) return;
-    db.products = db.products.filter(p => String(p.id) !== String(productId));
-    if (supabaseClient) await supabaseClient.from('products').delete().eq('id', productId);
-    saveDB();
-    renderPOSCategories();
-    renderPOSMenuGrid();
-    renderAdminProducts();
-    showToast('ลบเมนูเรียบร้อยแล้ว');
-}
-
-// --- รายงาน ---
-function setReportPeriod(period) {
-    reportPeriod = period;
-    ['today', 'week', 'month', 'all'].forEach(p => {
-        const btn = document.getElementById(`rep-filter-${p}`);
-        if (btn) btn.className = p === period ? 'btn btn-primary' : 'btn btn-outline';
-    });
-    renderAdminReports();
-}
-
-function getFilteredOrders() {
-    const now = new Date();
-    return db.orders.filter(o => {
-        const d = new Date(o.createdAt);
-        if (reportPeriod === 'today') return d.toDateString() === now.toDateString();
-        if (reportPeriod === 'week') return (now - d) <= 7 * 24 * 60 * 60 * 1000;
-        if (reportPeriod === 'month') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-        return true;
-    });
-}
-
-function renderAdminReports() {
-    const box = document.getElementById('report-summary-content');
-    const orders = getFilteredOrders();
-    const totalSales = orders.reduce((s, o) => s + o.totalAmount, 0);
-    const totalPoints = orders.reduce((s, o) => s + o.pointsEarned, 0);
-
-    box.innerHTML = `
-        <div class="report-kpi-grid" style="margin-bottom: 20px;">
-            <div class="report-kpi-box">
-                <span>จำนวนบิลขายในช่วงที่เลือก</span>
-                <strong>${orders.length} บิล</strong>
-                <small>อัปเดตล่าสุดจากหน้า POS</small>
-            </div>
-            <div class="report-kpi-box">
-                <span>ยอดขายรวมสุทธิ</span>
-                <strong>${totalSales.toLocaleString()} ฿</strong>
-                <small>รวมทุกช่องทางชำระเงิน</small>
-            </div>
-            <div class="report-kpi-box">
-                <span>แต้มสะสมที่แจกให้สมาชิก</span>
-                <strong>${totalPoints.toLocaleString()} แต้ม</strong>
-                <small>คำนวณจากอัตรา ${db.settings.bahtPerPoint} บาท/แต้ม</small>
-            </div>
-        </div>
-        <h4 style="margin-bottom: 10px;">รายการบิลขายย้อนหลัง</h4>
-        <div class="table-responsive" style="margin-bottom: 22px;">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>เลขที่บิล</th>
-                        <th>วัน-เวลา</th>
-                        <th>ลูกค้า</th>
-                        <th>รายการสินค้า</th>
-                        <th>ชำระโดย</th>
-                        <th>ยอดรวม</th>
-                        <th>แต้ม</th>
-                        <th>ใบเสร็จ</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${orders.length === 0
-                        ? `<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">ยังไม่มีรายการบิลในช่วงเวลานี้</td></tr>`
-                        : orders.map(o => `
-                            <tr>
-                                <td><strong>#${o.billNo}</strong></td>
-                                <td>${formatDateTime(o.createdAt)}</td>
-                                <td>${o.customerName}</td>
-                                <td>${o.items.map(i => `${i.name} x${i.qty}`).join(', ')}</td>
-                                <td>${o.paymentMethod === 'cash' ? 'เงินสด' : 'โอน/QR'}</td>
-                                <td><strong>${o.totalAmount.toLocaleString()} ฿</strong></td>
-                                <td>+${o.pointsEarned}</td>
-                                <td>
-                                    <button type="button" class="btn btn-outline-sm" onclick="openReceiptByBill('${o.billNo}')">
-                                        <i class="fa-solid fa-print"></i> เปิดบิล
-                                    </button>
-                                </td>
-                            </tr>
-                        `).join('')}
-                </tbody>
-            </table>
-        </div>
-        <h4 style="margin-bottom: 10px;">ประวัติการปรับแก้แต้มสมาชิก (Audit Log)</h4>
-        <div class="table-responsive">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>วัน-เวลา</th>
-                        <th>สมาชิก</th>
-                        <th>การเปลี่ยนแปลง</th>
-                        <th>เหตุผล</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${db.auditLogs.length === 0
-                        ? `<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">ยังไม่มีประวัติการแก้ไขแต้มโดยแอดมิน</td></tr>`
-                        : db.auditLogs.map(log => `
-                            <tr>
-                                <td>${formatDateTime(log.createdAt)}</td>
-                                <td>${log.memberName}</td>
-                                <td>${log.detail}</td>
-                                <td>${log.reason || '-'}</td>
-                            </tr>
-                        `).join('')}
-                </tbody>
-            </table>
-        </div>
-    `;
-}
-
-function exportReportCSV() {
-    const orders = getFilteredOrders();
-    if (orders.length === 0) return showToast('ไม่มีข้อมูลบิลสำหรับส่งออก CSV');
-
-    const headers = ['BillNo', 'DateTime', 'Customer', 'Phone', 'Items', 'PaymentMethod', 'TotalAmount', 'PointsEarned'];
-    const rows = orders.map(o => [
-        o.billNo,
-        formatDateTime(o.createdAt),
-        `"${o.customerName}"`,
-        o.customerPhone || '-',
-        `"${o.items.map(i => `${i.name} x${i.qty}`).join(' | ')}"`,
-        o.paymentMethod,
-        o.totalAmount,
-        o.pointsEarned
-    ]);
-
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `mug-rchewa-sales-${reportPeriod}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('ดาวน์โหลดไฟล์รายงาน CSV เรียบร้อยแล้ว');
-}
-
-// --- ตั้งค่าใบเสร็จ ---
-function loadReceiptSettingsForm() {
-    const cfg = db.settings.receipt;
-    document.getElementById('modal-reclogo-image').value = cfg.logo || '';
-    document.getElementById('rec-cfg-shop-name').value = cfg.shopName || '';
-    document.getElementById('rec-cfg-subtitle').value = cfg.subtitle || '';
-    document.getElementById('rec-cfg-address').value = cfg.address || '';
-    document.getElementById('rec-cfg-footer-1').value = cfg.footer1 || '';
-    document.getElementById('rec-cfg-footer-2').value = cfg.footer2 || '';
-    document.getElementById('rec-cfg-show-points').checked = Boolean(cfg.showPoints);
-
-    const previewBox = document.getElementById('reclogo-preview-box');
-    const previewImg = document.getElementById('reclogo-preview-img');
-    if (cfg.logo) {
-        previewImg.src = cfg.logo;
-        previewBox.style.display = 'block';
-    } else {
-        previewBox.style.display = 'none';
-    }
-    updateReceiptLivePreview();
-}
-
-function updateReceiptLivePreview() {
-    const logo = document.getElementById('modal-reclogo-image').value;
-    const shopName = document.getElementById('rec-cfg-shop-name').value || 'ชื่อร้าน';
-    const subtitle = document.getElementById('rec-cfg-subtitle').value;
-    const address = document.getElementById('rec-cfg-address').value;
-    const footer1 = document.getElementById('rec-cfg-footer-1').value;
-    const footer2 = document.getElementById('rec-cfg-footer-2').value;
-    const showPoints = document.getElementById('rec-cfg-show-points').checked;
-
-    const prevLogo = document.getElementById('prev-rec-logo');
-    if (logo) { prevLogo.src = logo; prevLogo.style.display = 'block'; }
-    else { prevLogo.style.display = 'none'; }
-
-    document.getElementById('prev-rec-shop-name').textContent = shopName;
-    document.getElementById('prev-rec-subtitle').textContent = subtitle;
-
-    const prevAddr = document.getElementById('prev-rec-address');
-    if (address) { prevAddr.textContent = address; prevAddr.style.display = 'block'; }
-    else { prevAddr.style.display = 'none'; }
-
-    document.getElementById('prev-rec-footer-1').textContent = footer1;
-    document.getElementById('prev-rec-footer-2').textContent = footer2;
-    document.getElementById('prev-rec-points-box').style.display = showPoints ? 'block' : 'none';
-}
-
-function clearReceiptLogo() {
-    document.getElementById('modal-reclogo-image').value = '';
-    document.getElementById('reclogo-preview-box').style.display = 'none';
-    updateReceiptLivePreview();
-}
-
-async function saveReceiptSettings(event) {
-    event.preventDefault();
-    db.settings.receipt = {
-        logo: document.getElementById('modal-reclogo-image').value,
-        shopName: document.getElementById('rec-cfg-shop-name').value.trim(),
-        subtitle: document.getElementById('rec-cfg-subtitle').value.trim(),
-        address: document.getElementById('rec-cfg-address').value.trim(),
-        footer1: document.getElementById('rec-cfg-footer-1').value.trim(),
-        footer2: document.getElementById('rec-cfg-footer-2').value.trim(),
-        showPoints: document.getElementById('rec-cfg-show-points').checked
-    };
-    if (supabaseClient) {
-        await supabaseClient.from('settings').upsert({
-            setting_key: 'receipt_config',
-            setting_value: JSON.stringify(db.settings.receipt)
-        });
-    }
-    saveDB();
-    showToast('บันทึกการตั้งค่าใบเสร็จเรียบร้อยแล้ว');
 }
 
 // --- ประวัติการแลกรางวัล ---
@@ -1922,7 +1134,6 @@ async function saveMember(event) {
     saveDB();
     closeModal('member-modal');
     updateAdminKPIs();
-    populatePOSMemberDatalist();
     renderAdminMembers();
     showToast('บันทึกข้อมูลสมาชิกเรียบร้อยแล้ว');
 }
@@ -1933,7 +1144,6 @@ async function deleteMember(memberId) {
     if (supabaseClient) await supabaseClient.from('users').delete().eq('id', memberId);
     saveDB();
     updateAdminKPIs();
-    populatePOSMemberDatalist();
     renderAdminMembers();
     showToast('ลบข้อมูลสมาชิกเรียบร้อยแล้ว');
 }
@@ -2031,12 +1241,6 @@ async function deleteReward(rewardId) {
 function setupImageDropzones() {
     initSingleDropzone('promo-dropzone', 'promo-file-input', (dataUrl) => setDropzonePreview('promo', dataUrl));
     initSingleDropzone('rew-dropzone', 'rew-file-input', (dataUrl) => setDropzonePreview('rew', dataUrl));
-    initSingleDropzone('reclogo-dropzone', 'reclogo-file-input', (dataUrl) => {
-        document.getElementById('modal-reclogo-image').value = dataUrl;
-        document.getElementById('reclogo-preview-img').src = dataUrl;
-        document.getElementById('reclogo-preview-box').style.display = 'block';
-        updateReceiptLivePreview();
-    });
 }
 
 function initSingleDropzone(zoneId, inputId, callback) {
